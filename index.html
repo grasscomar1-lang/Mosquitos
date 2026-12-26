@@ -253,23 +253,23 @@ function step(dt){time+=dt;if(msgT>0&&(msgT-=dt)<=0)$('msg').classList.remove('o
  else if(G.per){const s=G.per;s.k=min(1,s.k+dt*3.5);G.ro=0;G.pi=mix(G.pi,0,.2);let at=s.at,n=[0,1,0];
   if(s.tree){const t=s.tree;if(s.k==1){s.y=cl(s.y+jy*2.4*dt,max(t[1],0)+1.1,12);s.th+=jx*1.5*dt}const a=axis(t,s.y);n=[sin(s.th),0,cos(s.th)];at=[a[0]+n[0]*a[2],s.y,a[1]+n[2]*a[2]]}
   else{G.ya-=jx*2.2*dt;if(s.q){at=toW(s.q,s.off);s.q.al+=kinds[s.q.k].sc*.3*.8**U('sil')*dt}}
-  s.n=n;s.mv=s.k==1&&s.tree&&hypot(jx,jy)>.1;const e=s.k*s.k*(3-2*s.k);s.c=at;if(s.k==1)s.t=(s.t||0)+dt;const up=(s.s&&s.s[3]<0?.3:.4)-(s.t?.13*Math.exp(-6*s.t)*sin(15*s.t):0);G.p=at.map((v,i)=>mix(s.from[i],v+n[i]*up,e));
+  s.n=n;s.mv=s.k==1&&s.tree&&hypot(jx,jy)>.1;const e=s.k*s.k*(3-2*s.k);s.c=at;if(s.k==1)s.t=(s.t||0)+dt;const up=Z*((s.s&&s.s[3]<0?.3:.4)-(s.t?.13*Math.exp(-6*s.t)*sin(15*s.t):0));G.p=at.map((v,i)=>mix(s.from[i],v+n[i]*up,e));
   if(s.q&&s.q.al>=1){const q=s.q;q.sw=1;q.al=.35;G.per=null;q.wary=4;G.inv=0;hurt(q.k=='deer'?'Schiacciata dal cervo':'Schiacciata dal cinghiale',[q.p[0],G.p[1]-2,q.p[2]])}
-  else if(s.q&&bite&&s.k==1&&s.q.wary<=0){G.on=s.q;G.off=[...s.off];G.off[1]+=.36;G.per=null;beep(700,300,.12);if(G.hint<2){G.hint=2;say('Stai bevendo! Rilascia Pungi prima che la barra sia piena.',4)}}}
+  else if(s.q&&bite&&s.k==1&&s.q.wary<=0){G.on=s.q;G.off=[...s.off];G.off[1]+=.36*Z;G.per=null;beep(700,300,.12);if(G.hint<2){G.hint=2;say('Stai bevendo! Rilascia Pungi prima che la barra sia piena.',4)}}}
  else{const fast=G.dt>0?2.5:bite?.5:1,sp=8.2*1.12**U('vel')*fast;G.ya-=jx*2.5*dt*(fast>1?.7:1);G.pi=mix(G.pi,-jy*.85,1-Math.exp(-7*dt));G.ro=mix(G.ro,jx*.6,1-Math.exp(-7*dt));
   G.p[0]+=sin(G.ya)*cos(G.pi)*sp*dt;G.p[2]+=cos(G.ya)*cos(G.pi)*sp*dt;G.p[1]-=sin(G.pi)*sp*.95*dt;if(G.kn){for(let i=0;i<3;i++)G.p[i]+=G.kn[i]*dt;const f=Math.exp(-4*dt);G.kn=G.kn.map(v=>v*f);if(hypot(...G.kn)<.3)G.kn=null}
-  if(bite&&G.can){const s=surf(nq,G.p),l=s.l.map(v=>v/s.n);l[1]=max(l[1],kinds[nq.k].r[1]*.72);const k=kinds[nq.k].r,n=hypot(l[0]/k[0],l[1]/k[1],l[2]/k[2]);G.off=l.map(v=>v/n*1.02+0);G.off[1]+=.36;G.on=nq;G.kn=null;beep(700,300,.12);if(G.hint<2){G.hint=2;say('Stai bevendo! Rilascia Pungi prima che la barra sia piena.',4)}}
+  if(bite&&G.can){const s=surf(nq,G.p),l=s.l.map(v=>v/s.n);l[1]=max(l[1],kinds[nq.k].r[1]*.72);const k=kinds[nq.k].r,n=hypot(l[0]/k[0],l[1]/k[1],l[2]/k[2]);G.off=l.map(v=>v/n*1.02+0);G.off[1]+=.36*Z;G.on=nq;G.kn=null;beep(700,300,.12);if(G.hint<2){G.hint=2;say('Stai bevendo! Rilascia Pungi prima che la barra sia piena.',4)}}
   if(G.can&&G.hint==0){G.hint=1;say('Tieni premuto Pungi!',4)}
   const r=hypot(G.p[0],G.p[2]);if(r>LIM){G.p[0]*=LIM/r;G.p[2]*=LIM/r}
-  for(const t of trees){const a=axis(t,G.p[1]),x=G.p[0]-a[0],z=G.p[2]-a[1],d=hypot(x,z)||.1,m=a[2]+.5;if(d<m){G.p[0]=a[0]+x/d*m;G.p[2]=a[1]+z/d*m}}
-  G.p[1]=cl(G.p[1],max(H(G.p[0],G.p[2]),0)+.55,12.3);
+  for(const t of trees){const a=axis(t,G.p[1]),x=G.p[0]-a[0],z=G.p[2]-a[1],d=hypot(x,z)||.1,m=a[2]+.4;if(d<m){G.p[0]=a[0]+x/d*m;G.p[2]=a[1]+z/d*m}}
+  G.p[1]=cl(G.p[1],max(H(G.p[0],G.p[2]),0)+.4,12.3);
   for(const w of webs)if((w.off-=dt)<0&&G.inv<=0){const a=sub(old,w.p),b=sub(G.p,w.p),da=dot(a,w.n),db=dot(b,w.n);if(da*db<=0&&hypot(b[1],hypot(b[0],b[2]))<2.6){G.stuck=w;G.free=0;G.stT=3.2;G.kn=null;say('Ragnatela! Tocca Scatto più volte per liberarti!',3);beep(300,120,.3)}}}
  for(let i=0;i<3;i++)G.v[i]=(G.p[i]-old[i])/dt;
  /* rane: 0 attesa, 1 mira, 2 lingua, 3 riposo */
  for(const f of frogs){f.t-=dt;const b=f.boss,m=[f.p[0]+sin(f.ya)*1.2*f.s,f.p[1]+.85*f.s,f.p[2]+cos(f.ya)*1.2*f.s],d=dist(m,G.p),a=atan2(G.p[0]-f.p[0],G.p[2]-f.p[2]);f.m=m;
   if(f.st==0){if(d<(b?34:10.5)){f.ya=turn(f.ya,a,(b?2.2:2.6)*dt);if(f.t<0&&!G.on&&!G.stuck&&G.inv<=0&&abs(turn(f.ya,a,9)-f.ya)<.4){f.st=1;f.t=b?.85:.75;beep(140,190,.25,'square',.07)}}}
   else if(f.st==1){f.ya=turn(f.ya,a,3*dt);if(f.t<0){f.st=2;f.t=.36;f.tg=G.p.map((v,i)=>v+G.v[i]*.13);f.hit=0;beep(900,200,.15)}}
-  else if(f.st==2){const e=1-f.t/.36;f.ex=e<.4?e/.4:1-(e-.4)/.6;if(e>.3&&!f.hit){f.hit=1;if(dist(f.tg,G.p)<(b?1.7:1.05))hurt(b?'Ingoiata dalla rana gigante':'Presa da una rana',m)}if(f.t<0){f.st=3;f.t=b?6:2.4;f.ex=0}}
+  else if(f.st==2){const e=1-f.t/.36;f.ex=e<.4?e/.4:1-(e-.4)/.6;if(e>.3&&!f.hit){f.hit=1;if(dist(f.tg,G.p)<(b?1.6:.95))hurt(b?'Ingoiata dalla rana gigante':'Presa da una rana',m)}if(f.t<0){f.st=3;f.t=b?6:2.4;f.ex=0}}
   else if(f.t<0&&G.on!==b||f.t<0&&!b){f.st=0;f.t=b?.6:.5}}
  /* cacciatori volanti */
  for(const f of G.fl){f.t-=dt;const bt=f.k=='bat',d=dist(f.p,G.p);let tx,sp=5;if(f.st==0){const q=time*.35+f.c[0];tx=[f.c[0]+sin(q)*13,bt?11:4+sin(q*2)*1.5,f.c[1]+cos(q)*13];if(f.t<0&&d<(bt?24:15)&&!G.on&&!G.stuck&&!G.per){f.st=1;f.t=bt?3.6:4.6;beep(bt?1500:260,bt?900:420,.3,'sawtooth',.05)}}
@@ -279,16 +279,17 @@ function step(dt){time+=dt;if(msgT>0&&(msgT-=dt)<=0)$('msg').classList.remove('o
  for(const n of nests)if(dist(n,G.p)<3.2&&G.ncd<0&&G.eggs<3){if(G.en>=45){G.eggs++;G.en-=22;G.nest=n;G.ncd=14;burst(n,wh,12);say('Uova deposte: se muori riparti da qui.',3);beep(500,1000,.3)}else if(G.ncd<-2){G.ncd=-1;if(msgT<=0)say('Ti serve più sangue per deporre le uova.',2)}}
  if(G.en<=0&&mode=='play'){G.why='Morta di fame';G.en=0;die()}}
 /* ---------- zampe: ogni piede cerca la superficie, il ginocchio si piega di conseguenza ---------- */
+const Z=.6; // grandezza della zanzara rispetto al mondo
 const LEG=[[.17,.5,.62],[.04,.8,.04],[-.08,.62,-.74]].flatMap(([h,x,z],i)=>[-1,1].map(s=>({hip:[s*.1,-.03,h],rest:[s*x,-.4,z],fly:[s*[.36,.5,.34][i],[-.42,-.5,-.34][i],[.42,-.2,-.95][i]],row:i,sd:s,grp:(i+(s>0?1:0))%2,l:null,w:null,st:1,from:null})));
 const xf=(m,p)=>[0,1,2].map(i=>m[i]*p[0]+m[4+i]*p[1]+m[8+i]*p[2]+m[12+i]),lerp=(a,b,t)=>a.map((v,i)=>mix(v,b[i],t));
 function foot(w,L){const s=G.per,q=G.on||s.q;if(q){const f=surf(q,w);return toW(q,f.l.map(v=>v/f.n*1.01))}
  if(s.tree){const a=axis(s.tree,w[1]),t=atan2(w[0]-a[0],w[2]-a[1]);return[a[0]+sin(t)*(a[2]+.01),w[1],a[1]+cos(t)*(a[2]+.01)]}
  const c=s.c,x=w[0]-c[0],z=w[2]-c[2],d=hypot(x,z)||.01;if(!s.s)return[w[0],max(H(w[0],w[2]),0)+.02,w[2]];
  const R=s.s[3];if(R===undefined)return[w[0],c[1]+.02,w[2]];
- if(R<0)return[c[0]+x/d*.15,c[1]-.02-[.12,.34,.58][L.row],c[2]+z/d*.15];
+ if(R<0)return[c[0]+x/d*.15,c[1]-.02-[.12,.34,.58][L.row]*Z,c[2]+z/d*.15];
  const e=min(d,R*.78);return[c[0]+x/d*e,c[1]-s.s[4]*(1-sqrt(1-(e/R)**2))+.01,c[2]+z/d*e]}
-const seg=(m,a,b)=>{const v=sub(b,a),l=hypot(...v)||.01;D(m,T(...a,atan2(v[0],v[2]),-Math.asin(cl(v[1]/l,-1,1)),0,1,1,l))};
-function legs(wm,dt,show){const s=G.per,on=G.on||(s&&s.c),k=G.on?1:s?s.k:0,up=[wm[4],wm[5],wm[6]],busy=[0,0];for(const L of LEG)if(L.st<1)busy[L.grp]=1;
+const seg=(m,a,b)=>{const v=sub(b,a),l=hypot(...v)||.01;D(m,T(...a,atan2(v[0],v[2]),-Math.asin(cl(v[1]/l,-1,1)),0,Z,Z,l))};
+function legs(wm,dt,show){const s=G.per,on=G.on||(s&&s.c),k=G.on?1:s?s.k:0,up=[wm[4]/Z,wm[5]/Z,wm[6]/Z],busy=[0,0];for(const L of LEG)if(L.st<1)busy[L.grp]=1;
  const rub=s&&s.t>2&&!s.mv&&!s.q&&(s.t%6)>4.6;
  for(const L of LEG){const sw=sin(time*6+L.row*2+L.sd)*.025,fl=[L.fly[0],L.fly[1]+sw,L.fly[2]+sw];let w;
   if(!on){L.l=L.l?lerp(L.l,fl,1-Math.exp(-9*dt)):fl;w=xf(wm,L.l);L.w=null}
@@ -296,22 +297,22 @@ function legs(wm,dt,show){const s=G.per,on=G.on||(s&&s.c),k=G.on?1:s?s.k:0,up=[w
    if(k<1){w=lerp(xf(wm,L.l||fl),want,k*k*(3-2*k));L.w=null}
    else if(G.on||s.q){w=want}
    else if(rub&&L.row==0){L.w=lerp(L.w||want,xf(wm,[L.sd*.05+sin(time*16)*.03*L.sd,-.16+sin(time*16+L.sd)*.05,.78]),1-Math.exp(-12*dt));w=L.w;L.st=1}
-   else{if(!L.w)L.w=want;if(L.st<1){L.st=min(1,L.st+dt*8);w=lerp(L.from,want,L.st);w=w.map((v,i)=>v+up[i]*.16*sin(L.st*PI));if(L.st==1)L.w=want}else{w=L.w;if(dist(w,want)>.17&&!busy[1-L.grp]){L.st=0;L.from=w;busy[L.grp]=1}}}
-   const d=sub(w,[wm[12],wm[13],wm[14]]);L.l=[0,4,8].map(i=>d[0]*wm[i]+d[1]*wm[i+1]+d[2]*wm[i+2])}
+   else{if(!L.w)L.w=want;if(L.st<1){L.st=min(1,L.st+dt*8);w=lerp(L.from,want,L.st);w=w.map((v,i)=>v+up[i]*.16*Z*sin(L.st*PI));if(L.st==1)L.w=want}else{w=L.w;if(dist(w,want)>.17*Z&&!busy[1-L.grp]){L.st=0;L.from=w;busy[L.grp]=1}}}
+   const d=sub(w,[wm[12],wm[13],wm[14]]);L.l=[0,4,8].map(i=>d[0]*wm[i]+d[1]*wm[i+1]+d[2]*wm[i+2]).map(v=>v/Z/Z)}
   L.f=w;if(!show)continue;
-  const h=xf(wm,L.hip),v=sub(w,h),d=max(hypot(...v),.05),n=v.map(e=>e/d),a=.56,b=.74,c=cl((a*a-b*b+d*d)/(2*d),-a,a),hh=sqrt(max(a*a-c*c,.0004)),o=[0,1,2].map(i=>up[i]+wm[i]*L.sd*.35),q=dot(o,n),bd=nrm(o.map((e,i)=>e-n[i]*q)),kn=h.map((e,i)=>e+n[i]*c+bd[i]*hh);
+  const h=xf(wm,L.hip),v=sub(w,h),d=max(hypot(...v),.03),n=v.map(e=>e/d),a=.56*Z,b=.74*Z,c=cl((a*a-b*b+d*d)/(2*d),-a,a),hh=sqrt(max(a*a-c*c,.0004)),o=[0,1,2].map(i=>up[i]+wm[i]/Z*L.sd*.35),q=dot(o,n),bd=nrm(o.map((e,i)=>e-n[i]*q)),kn=h.map((e,i)=>e+n[i]*c+bd[i]*hh);
   seg(M.fem,h,kn);seg(M.tib,kn,w);
-  const out=sub(w,h),g=dot(out,up),t=nrm(out.map((e,i)=>e-up[i]*g));let toe=w.map((e,i)=>e+t[i]*.17-(k<1?up[i]*.1:0));if(k==1&&on&&!(s&&s.s&&s.s[3]<0)&&!(rub&&L.row==0)&&L.st==1)toe=foot(toe,L);seg(M.tar,w,toe)}}
+  const out=sub(w,h),g=dot(out,up),t=nrm(out.map((e,i)=>e-up[i]*g));let toe=w.map((e,i)=>e+(t[i]*.17-(k<1?up[i]*.1:0))*Z);if(k==1&&on&&!(s&&s.s&&s.s[3]<0)&&!(rub&&L.row==0)&&L.st==1)toe=foot(toe,L);seg(M.tar,w,toe)}}
 /* ---------- disegno ---------- */
 let VP,W=1,Hh=1,q8=min(devicePixelRatio||1,1.75);
 const siz=()=>{W=innerWidth;Hh=innerHeight;cv.width=max(1,W*q8);cv.height=max(1,Hh*q8)};addEventListener('resize',siz);siz();
 let cur;const ub=m=>{gl.bindBuffer(gl.ARRAY_BUFFER,m.b);for(let i=0;i<3;i++)gl.vertexAttribPointer(i,3,gl.FLOAT,false,36,i*12)};
 function D(m,mat,al=1,tint=[1,1,1],em=0){if(cur!==m){ub(m);cur=m}const u=P1.u;gl.uniformMatrix4fv(u.M,false,mat);gl.uniform1f(u.al,al);gl.uniform3fv(u.tint,tint);gl.uniform1f(u.em,em);gl.drawArrays(gl.TRIANGLES,0,m.n)}
 function draw(dt){const g=G,pf=mode!='menu';let ct,ce;
- if(!pf){const a=time*.12+2.6;g.p=[START[0],4.6+sin(time)*.15,START[2]];g.ya=a+2.5;ct=[g.p[0],g.p[1]+(W<Hh?.12:-.1),g.p[2]];ce=[g.p[0]+sin(a)*2.5,g.p[1]+.45,g.p[2]+cos(a)*2.5]}
+ if(!pf){const a=time*.12+2.6;g.p=[START[0],4.6+sin(time)*.15,START[2]];g.ya=a+2.5;ct=[g.p[0],g.p[1]+(W<Hh?.08:-.06),g.p[2]];ce=[g.p[0]+sin(a)*1.6,g.p[1]+.3,g.p[2]+cos(a)*1.6]}
  else if(g.on){const c=nrm(sub(g.p,[g.on.p[0],g.p[1],g.on.p[2]])),k=g.on.k=='boss'?1.5:1;ct=[g.p[0],g.p[1]+.2,g.p[2]];ce=[g.p[0]-sin(g.ya)*3.8*k,g.p[1]+2.6*k,g.p[2]-cos(g.ya)*3.8*k]}
- else if(g.per&&g.per.tree&&g.per.n){const n=g.per.n;ct=[g.p[0],g.p[1]+.25,g.p[2]];ce=[g.p[0]+n[0]*3.5,g.p[1]+.9,g.p[2]+n[2]*3.5]}
- else{const b=g.dt>0?4.4:3.5;ce=[g.p[0]-sin(g.ya)*b,g.p[1]+1.25+sin(g.pi)*1.6,g.p[2]-cos(g.ya)*b];ct=[g.p[0]+sin(g.ya)*2.2,g.p[1]+.35-sin(g.pi)*1.2,g.p[2]+cos(g.ya)*2.2]}
+ else if(g.per&&g.per.tree&&g.per.n){const n=g.per.n;ct=[g.p[0],g.p[1]+.25,g.p[2]];ce=[g.p[0]+n[0]*2.9,g.p[1]+.75,g.p[2]+n[2]*2.9]}
+ else{const b=g.dt>0?3.9:3;ce=[g.p[0]-sin(g.ya)*b,g.p[1]+1.05+sin(g.pi)*1.4,g.p[2]-cos(g.ya)*b];ct=[g.p[0]+sin(g.ya)*2.2,g.p[1]+.35-sin(g.pi)*1.2,g.p[2]+cos(g.ya)*2.2]}
  const f=pf?1-Math.exp(-dt*9):1,f2=pf?1-Math.exp(-dt*14):1;cam=cam.map((v,i)=>mix(v,ce[i],f));tgt=tgt.map((v,i)=>mix(v,ct[i],f2));if(pf&&dist(cam,ce)>12){cam=[...ce];tgt=[...ct]}
  if(pf)for(const t of trees){const x=cam[0]-t[0],z=cam[2]-t[2],d=hypot(x,z)||.1,m=t[3]+.4;if(d<m){cam[0]=t[0]+x/d*m;cam[2]=t[2]+z/d*m}}
  cam[1]=max(cam[1],max(H(cam[0],cam[2]),0)+.45);const e=[...cam];if(shake>0&&!RM)for(let i=0;i<3;i++)e[i]+=(random()-.5)*shake*.5;
@@ -324,12 +325,12 @@ function draw(dt){const g=G,pf=mode!='menu';let ct,ce;
  for(const f of g.fl)if(vis(f.p)){const bt=f.k=='bat',m=T(...f.p,f.ya,0,0,bt?1.1:1);D(M[f.k],m,1,f.st?[1.5,.9,.8]:[1,1,1]);if(bt)for(const s of[1,-1])D(M.bwing,mul(m,T(s*.3,.1,0,0,0,s*sin(time*13)*.7,s,1,1)))}
  if(g.stuck){const w=g.stuck,h=g.stT/3.2;D(M.spid,T(w.p[0]+w.n[0]*.2,mix(g.p[1]+.3,w.p[1]+3.5,h),w.p[2]+w.n[2]*.2,w.a,1.4))}
  if(g.eggs&&g.nest)D(M.egg,T(g.nest[0]+1.4,.12,g.nest[2],0,0,0,1.5));
- const bl=g.en/100,blink=g.inv>0&&pf&&g.dt<=0&&sin(time*30)>.3;let wm=T(g.p[0],g.p[1]+(g.on?0:sin(time*5)*.04),g.p[2],g.ya,g.pi*.8,g.ro),rest=g.on||g.per;if(g.per&&g.per.n){const s=g.per,h=[sin(g.ya),0,cos(g.ya)],e=s.k,w=s.mv?sin(time*22)*.05:0;if(s.tree){const u=nrm(s.n.map((v,i)=>mix(i==1?1:0,v,e))),f=nrm([mix(h[0],0,e)+w*s.n[2],e+.001,mix(h[2],0,e)-w*s.n[0]]);wm=basis(g.p,f,u)}else wm=T(...g.p,g.ya)}
+ const bl=g.en/100,blink=g.inv>0&&pf&&g.dt<=0&&sin(time*30)>.3;let wm=T(g.p[0],g.p[1]+(g.on?0:sin(time*5)*.04),g.p[2],g.ya,g.pi*.8,g.ro,Z),rest=g.on||g.per;if(g.per&&g.per.n){const s=g.per,h=[sin(g.ya),0,cos(g.ya)],e=s.k,w=s.mv?sin(time*22)*.05:0;if(s.tree){const u=nrm(s.n.map((v,i)=>mix(i==1?1:0,v,e))),f=nrm([mix(h[0],0,e)+w*s.n[2],e+.001,mix(h[2],0,e)-w*s.n[0]]);wm=basis(g.p,f,u);for(let i=0;i<12;i++)wm[i]*=Z}else wm=T(...g.p,g.ya,0,0,Z)}
  if(!blink){D(M.mos,wm);legs(wm,dt,true);const s=.85+bl*.75;D(M.belly,mul(wm,T(0,0,0,0,.18,0,s,s,1+bl*.12)),1,[mix(.9,1.75,bl),mix(.9,.34,bl),mix(.9,.36,bl)])}else legs(wm,dt,false);
  for(const q of parts)D(M.cube,T(...q.p,0,0,0,.09*q.l+.02),1,q.c,.4);
  /* trasparenti */
  gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.uniform1f(u.md,1);D(M.water,T());gl.uniform1f(u.md,0);gl.depthMask(false);
- const sh=(p,r,y=max(H(p[0],p[2]),0))=>D(M.blob,T(p[0],y+.1,p[2],0,0,0,r,1,r),.38,[1,1,1],1);sh(g.p,.55);if(g.per&&g.per.k>.5&&g.per.n&&!(g.per.s&&g.per.s[3])){const s=g.per,f=s.tree?[0,1,0]:[sin(g.ya),0,cos(g.ya)],m=basis(s.c.map((v,i)=>v+s.n[i]*.08),f,s.n);for(let i=0;i<3;i++){m[i]*=.34;m[8+i]*=.62}D(M.blob,m,.42*s.k,[1,1,1],1)}for(const q of g.prey)if(q.k!='boss'&&vis(q.p))sh(q.p,2.1);for(const f of g.fl)sh(f.p,.8);
+ const sh=(p,r,y=max(H(p[0],p[2]),0))=>D(M.blob,T(p[0],y+.1,p[2],0,0,0,r,1,r),.38,[1,1,1],1);sh(g.p,.55*Z);if(g.per&&g.per.k>.5&&g.per.n&&!(g.per.s&&g.per.s[3])){const s=g.per,f=s.tree?[0,1,0]:[sin(g.ya),0,cos(g.ya)],m=basis(s.c.map((v,i)=>v+s.n[i]*.05),f,s.n);for(let i=0;i<3;i++){m[i]*=.34*Z;m[8+i]*=.62*Z}D(M.blob,m,.42*s.k,[1,1,1],1)}for(const q of g.prey)if(q.k!='boss'&&vis(q.p))sh(q.p,2.1);for(const f of g.fl)sh(f.p,.8);
  for(const w of webs)if(vis(w.p)&&w.off<=0)D(M.web,T(...w.p,w.a),.62,[1,1,1],.5);
  if(!blink)for(const s of[1,-1])for(const k of rest?[.25]:[sin(time*47),sin(time*47+1.6)])D(M.wing,mul(wm,T(s*.07,.2,.04,s*(rest?1.18:.42),0,s*(rest?.12:.2+k*.62),s*1.05,1,1.3)),rest?.62:.36,[1,1,1],.35);
  for(const f of g.fl)if(f.k=='dfly')for(const s of[1,-1])for(const z of[.25,-.1])D(M.wing,mul(T(...f.p,f.ya),T(s*.1,.18,z,0,0,s*sin(time*40+z*9)*.35,s*1.5,1,1.3)),.5,[1,1,1],.3);
