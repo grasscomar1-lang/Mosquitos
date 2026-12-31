@@ -29,7 +29,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 #tools button{width:46px;height:46px;border-radius:50%;background:#10231fb8;display:grid;place-items:center}
 #tools svg{width:22px;height:22px;fill:none;stroke:var(--pale);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
 #sus,#boss{position:absolute;left:50%;transform:translateX(-50%);width:min(72vw,340px);text-align:center;font-size:15px;text-shadow:0 1px 4px #10231f,0 0 8px #10231f}
-#sus{top:max(28%,244px)}#boss{top:124px}#sus .bar{height:22px}#sus i{background:var(--sun)}#sus.hot i{background:var(--blood)}#sus.hot{font-size:21px}
+#sus{top:max(28%,264px)}#boss{top:124px}#sus .bar{height:22px}#sus i{background:var(--sun)}#sus.hot i{background:var(--blood)}#sus.hot{font-size:21px}
 #boss i{background:#7fae3a}
 #msg{position:absolute;left:50%;top:172px;transform:translateX(-50%);width:max-content;max-width:min(86vw,420px);padding:9px 16px;border-radius:14px;background:#10231fd9;text-align:center;opacity:0;transition:opacity .25s}
 #msg.on{opacity:1}
@@ -144,13 +144,45 @@ const M={};
 M.water=mk(b=>{b.tri([-170,0,-170],[170,0,170],[170,0,-170],[0,0,0]).tri([-170,0,-170],[-170,0,170],[170,0,170],[0,0,0])});
 M.sky=mk(b=>b.ball(0,0,0,150,150,150,[1,1,1],16,10));M.blob=mk(b=>b.disc(0,0,0,1,[.04,.08,.07],16));M.cube=mk(b=>b.ball(0,0,0,1,1,1,[1,1,1],6,4));
 /* zanzara */
-const dk=hx('#3a2f38'),md=hx('#6a5560'),wh=hx('#efe4d8');
-M.mos=mk(b=>{b.ball(0,.06,.05,.17,.18,.24,md,10,8,dk).ball(0,.02,.33,.12,.12,.12,dk,10,7);for(const s of[-1,1]){b.ball(s*.1,.06,.36,.085,.1,.09,hx('#c23a3f'),8,6).ball(s*.12,.1,.42,.025,.03,.025,wh,5,4).tube([s*.05,.1,.42],[s*.2,.24,.72],.012,.004,md,4);}b.tube([0,-.03,.42],[0,-.18,.82],.024,.007,dk,5)});
-M.fem=mk(b=>b.tube([0,0,0],[0,0,1],.03,.022,dk,6).ball(0,0,1,.027,.027,.045,dk,6,4));
-M.tib=mk(b=>{for(const[a,c,k]of[[0,.4,dk],[.4,.52,wh],[.52,.86,dk],[.86,1,wh]])b.tube([0,0,a],[0,0,c],mix(.022,.013,a),mix(.022,.013,c),k,6)});
-M.tar=mk(b=>b.tube([0,0,0],[0,0,.55],.014,.011,dk,5).tube([0,0,.55],[0,0,1],.013,.008,wh,5));
-M.belly=mk(b=>{for(let i=0;i<6;i++){const z=-.12-i*.125,r=[.12,.145,.15,.135,.1,.06][i];b.ball(0,-i*.018,z,r,r,.1,i%2?wh:[.62,.42,.46],9,6,i%2?wh:dk)}});
-M.wing=mk(b=>{const o=[[0,0],[.12,.1],[.6,.17],[1,.1],[1.12,-.02],[.95,-.16],[.5,-.2],[.12,-.09]];for(let i=1;i<7;i++)b.dbl([0,0,0],[o[i][0],0,o[i][1]],[o[i+1][0],0,o[i+1][1]],[.95,.93,.9]);for(const z of[.1,0,-.1])b.tube([.05,.004,0],[1,.004,z],.008,.004,[.4,.35,.4],3)});
+const mix3=(a,b,t)=>a.map((v,i)=>mix(v,b[i],t)),dk=hx('#3a2f38'),md=hx('#6a5560'),wh=hx('#efe4d8'),bw=hx('#8d7683'),ey=hx('#8e1f35'),ey2=hx('#d9485a');
+// corpo tornito: profilo [z, raggio, y], q schiaccia in altezza, il colore dipende da z e da quanto guarda in su
+const lathe=(b,pr,f,s=20,q=1)=>{const g=(i,j)=>{const[z,r,y]=pr[j],a=i/s*2*PI,A=pr[max(j-1,0)],E=pr[min(j+1,pr.length-1)],sl=(E[1]-A[1])/abs(E[0]-A[0]||.001)*Math.sign(E[0]-A[0]),c=cos(a),d=sin(a);return[[c*r,y+d*r*q,z],nrm([c,d/q,-sl]),f(z,d,j)]};
+ for(let j=0;j<pr.length-1;j++)for(let i=0;i<s;i++){const A=g(i,j),C=g(i+1,j),D=g(i+1,j+1),E=g(i,j+1);for(const w of[A,C,D,A,D,E])b.v(...w)}};
+const hair=(b,p,d,l,w,k)=>{const n=nrm(d),x=nrm(crs(n,abs(n[1])>.8?[0,0,1]:[0,1,0])).map(v=>v*w);b.dbl(p.map((v,i)=>v-x[i]),p.map((v,i)=>v+x[i]),p.map((v,i)=>v+n[i]*l),k)};
+M.mos=mk(b=>{
+ // torace gobbo con striscia chiara, righe laterali e peluria
+ const rr=t=>.185*sin(PI*cl(t*.94+.03))**.55,yy=t=>.065+.035*sin(PI*t),th=[];for(let j=0;j<=16;j++)th.push([-.2+j/16*.44,rr(j/16),yy(j/16)]);
+ lathe(b,th,(z,u)=>u>.96?wh:u>.6&&u<.76?mix3(md,wh,.55):u>0?md:mix3(dk,md,.35),30,1.05);
+ for(let i=0;i<110;i++){const a=R(.1,PI-.1),t=R(.08,.92),r=rr(t),c=cos(a),d=sin(a);hair(b,[c*r,yy(t)+d*r*1.05,-.2+t*.44],[c,d,-.7],R(.05,.09),.0035,i%3?dk:bw)}
+ b.ball(0,.15,-.19,.085,.045,.05,wh,12,7,md);
+ for(const s of[-1,1]){b.tube([s*.12,.1,-.13],[s*.2,.12,-.19],.008,.006,bw,5).ball(s*.21,.122,-.2,.022,.022,.028,wh,8,6);for(let i=0;i<4;i++)b.ball(s*.155,i%2*.07,-.1+i*.075,.03,.026,.034,wh,8,5)}
+ // testa, occhi composti, antenne, palpi e proboscide
+ b.tube([0,.04,.2],[0,.03,.29],.06,.055,dk,10).ball(0,.03,.335,.1,.1,.095,dk,16,10,mix3(dk,md,.6)).ball(0,-.02,.42,.045,.04,.06,md,10,7);
+ for(let i=0;i<26;i++){const a=R(.3,PI-.3);hair(b,[cos(a)*.085,.04+sin(a)*.09,.31+R(-.03,.04)],[cos(a),sin(a),.2],R(.03,.055),.003,i%2?wh:bw)}
+ for(const s of[-1,1]){const S=18,Q=12,p=(i,j)=>{const a=i/S*2*PI,c=j/Q*PI;return[s*.082+.075*sin(c)*cos(a),.05+.088*cos(c),.365+.082*sin(c)*sin(a)]};
+  for(let j=0;j<Q;j++)for(let i=0;i<S;i++){const k=(i+j)%2?ey:ey2,A=p(i,j),C=p(i+1,j),D=p(i+1,j+1),E=p(i,j+1);if(j)b.tri(A,C,D,k);if(j<Q-1)b.tri(A,D,E,k)}
+  b.ball(s*.108,.095,.43,.016,.02,.014,wh,8,5).ball(s*.045,.075,.43,.028,.028,.026,bw,10,7);
+  let P=[s*.045,.08,.445];for(let i=0;i<13;i++){const t=i/13,N=[P[0]+s*(.014+.006*t),P[1]+.017-.02*t,P[2]+.031];b.tube(P,N,.0085*(1-t*.6),.0075*(1-t*.6),i%3==0?wh:dk,6);for(let h=0;h<8;h++){const a=h/8*2*PI;hair(b,N,[cos(a),sin(a),.75],.085*(1-t*.55),.0022,bw)}P=N}
+  b.tube([s*.03,0,.44],[s*.055,-.045,.6],.013,.011,dk,7).tube([s*.055,-.045,.6],[s*.058,-.055,.64],.013,.008,wh,7)}
+ b.tube([0,-.02,.44],[0,-.095,.63],.022,.015,dk,9).tube([0,-.095,.63],[0,-.115,.68],.016,.015,wh,9).tube([0,-.115,.68],[0,-.17,.82],.015,.008,dk,9).tube([0,-.17,.82],[0,-.19,.87],.004,.002,wh,6)});
+// zampe: squame chiare a fasce e piccole spine
+const spin=(b,n,r0,r1)=>{for(let i=0;i<n;i++){const t=.12+i/n*.8,a=i*2.4,c=cos(a),d=sin(a),r=mix(r0,r1,t);hair(b,[c*r,d*r,t],[c,d,.55],.03,.0022,bw)}};
+M.fem=mk(b=>{b.tube([0,0,0],[0,0,.5],.024,.035,md,10,dk).tube([0,0,.5],[0,0,.94],.035,.024,dk,10).tube([0,0,.93],[0,0,1],.026,.025,wh,10).ball(0,0,1,.025,.025,.035,wh,10,6);spin(b,14,.03,.026)});
+M.tib=mk(b=>{for(const[a,c,k]of[[0,.4,dk],[.4,.5,wh],[.5,.88,dk],[.88,1,wh]])b.tube([0,0,a],[0,0,c],mix(.022,.014,a),mix(.022,.014,c),k,9);spin(b,18,.022,.014);b.ball(0,0,1,.016,.016,.02,dk,8,5)});
+M.tar=mk(b=>{for(let i=0;i<4;i++){const a=i/4,r=.013-a*.005;b.tube([0,0,a],[0,0,a+.13],r,r,wh,7).tube([0,0,a+.13],[0,0,a+.25],r,r-.001,dk,7)}for(const s of[-1,1])b.tube([0,0,.98],[s*.02,-.004,1.12],.005,.001,dk,4)});
+M.belly=mk(b=>{
+ // addome ad anelli: placche scure e fasce bianche sopra, pelle sotto che arrossa quando bevi
+ const pr=[],N=8,skin=[.66,.44,.47];for(let j=0;j<=N*5;j++){const t=j/(N*5),f=j%5;pr.push([-.1-t*.78,(.055+.1*sin(PI*cl(t*.86+.12))**.8)*(1-t*.32)*(f?1:.91)*(j==N*5?.2:1),.045-t*.13])}
+ lathe(b,pr.reverse(),(z,u,j)=>{const f=(N*5-j)%5;return u>-.12?(f<2?wh:dk):u>-.3?mix3(dk,skin,.5):skin},24,.96);
+ for(let i=0;i<120;i++){const[z,r,y]=pr[1+Math.floor(R(N*5-2))],a=R(-.4,PI+.4),c=cos(a),d=sin(a);hair(b,[c*r,y+d*r*.96,z],[c,d,-1.1],R(.03,.06),.003,i%3?dk:bw)}
+ for(const s of[-1,1])b.tube([s*.02,-.085,-.87],[s*.028,-.095,-.94],.014,.007,dk,7)});
+M.wing=mk(b=>{
+ const n=20,sn=t=>sin(PI*cl(t,.001,.999)),pt=(t,f)=>[t*1.14,.035*sin(PI*t)*(1-abs(f-.5)),mix(-.2*sn(t**1.05)**.62,.135*sn(t**.72)**.55,f)],mem=[.9,.93,.95],vn=[.33,.25,.29];
+ for(let i=0;i<n;i++)for(let j=0;j<4;j++){const A=pt(i/n,j/4),C=pt((i+1)/n,j/4),D=pt((i+1)/n,(j+1)/4),E=pt(i/n,(j+1)/4);b.dbl(A,C,D,mem).dbl(A,D,E,mem)}
+ const vein=(f,t0,t1,w,m=12)=>{for(let i=0;i<m;i++){const a=mix(t0,t1,i/m),c=mix(t0,t1,(i+1)/m),A=pt(a,f(a)),C=pt(c,f(c));A[1]+=.003;C[1]+=.003;b.tube(A,C,w*(1-a*.5),w*(1-c*.5),vn,4)}};
+ vein(t=>1,0,.985,.011,20);vein(t=>.86,.03,.9,.007);vein(t=>.7-.04*t,.05,.62,.0065);vein(t=>.672+(t-.62)*.3,.62,.97,.005,5);vein(t=>.672-(t-.62)*.28,.62,.97,.005,5);vein(t=>.52-.06*t,.05,.98,.006);vein(t=>.36-.05*t,.06,.58,.0055);vein(t=>.33+(t-.58)*.2,.58,.94,.0045,5);vein(t=>.33-(t-.58)*.35,.58,.9,.0045,5);vein(t=>.17,.08,.72,.005);
+ for(const[t,f,g]of[[.36,.7,.86],[.46,.5,.68],[.52,.34,.49],[.3,.17,.35]])b.tube(pt(t,f),pt(t+.015,g),.004,.004,vn,4);
+ for(let i=2;i<40;i++)hair(b,pt(i/40,0),[.35+i/44,0,-1],.035,.006,vn)});
 /* cervo e cinghiale */
 const fur=hx('#a9683d'),fur2=hx('#e2bf94'),hoof=hx('#32282a'),bf=hx('#5a4540'),bf2=hx('#3a2e30');
 const legM=(k,h,r)=>mk(b=>b.tube([0,.3,0],[0,-h*.5,.12],r,r*.55,k,7).tube([0,-h*.5,.12],[0,-h+.25,0],r*.55,r*.42,k,7).tube([0,-h+.25,0],[0,-h,.05],r*.5,r*.62,hoof,7));
