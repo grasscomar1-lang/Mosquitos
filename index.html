@@ -114,11 +114,11 @@ const persp=(f,a,n,r)=>{const t=1/Math.tan(f/2);return new Float32Array([t/a,0,0
 const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],crs=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],nrm=a=>{const l=hypot(...a)||1;return[a[0]/l,a[1]/l,a[2]/l]},dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],dist=(a,b)=>hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
 const look=(e,t)=>{const z=nrm(sub(e,t)),x=nrm(crs([0,1,0],z)),y=crs(z,x);return new Float32Array([x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-dot(x,e),-dot(y,e),-dot(z,e),1])};
 /* ---------- opzioni: percentuali, 100 = come progettato ---------- */
-const DEF={res:100,erba:100,ombre:100,raggi:100,bloom:100,nuvole:100,onde:100,part:100,mb:matchMedia('(prefers-reduced-motion:reduce)').matches?0:100,neb:100,ril:100,lum:100,con:100,col:100,vol:100,sens:100,auto:1},OP={...DEF};
+const DEF={res:100,erba:100,ombre:100,raggi:100,bloom:100,nuvole:100,onde:100,part:100,tracce:100,mb:matchMedia('(prefers-reduced-motion:reduce)').matches?0:100,neb:100,ril:100,lum:100,con:100,col:100,vol:100,sens:100,auto:1},OP={...DEF};
 try{const o=JSON.parse(localStorage.getItem('zanzara_opzioni'));for(const k in DEF)if(typeof o?.[k]=='number')OP[k]=o[k]}catch(e){}
 let ad=1,fix=0;
-const PRE=[['Bassa',{res:50,erba:25,ombre:0,raggi:0,bloom:0,nuvole:0,part:25,mb:0}],['Media',{res:70,erba:55,ombre:100,raggi:0,bloom:80,nuvole:100,part:60,mb:0}],['Alta',{res:100,erba:100,ombre:100,raggi:100,bloom:100,nuvole:100,part:100,mb:100}],['Massima',{res:140,erba:100,ombre:100,raggi:100,bloom:100,nuvole:100,part:100,mb:100}]];
-const OPT=[['Grafica'],['res','Risoluzione',40,140],['erba','Erba e fiori',0,100],['ombre','Ombre',0,100],['raggi','Raggi di sole',0,200],['bloom','Bagliore (bloom)',0,200],['nuvole','Nuvole',0,100],['onde','Altezza delle onde',0,200],['part','Particelle',0,100],['mb','Sfocatura di movimento',0,200],['neb','Nebbia',0,200],['ril','Rilievo delle superfici',0,200],['Immagine'],['lum','Luminosità',60,140],['con','Contrasto',70,130],['col','Colore',0,160],['Suono e comandi'],['vol','Volume',0,100],['sens','Sensibilità dei comandi',50,200]];
+const PRE=[['Bassa',{res:50,erba:25,ombre:0,raggi:0,bloom:0,nuvole:0,part:25,tracce:0,mb:0}],['Media',{res:70,erba:55,ombre:100,raggi:0,bloom:80,nuvole:100,part:60,tracce:100,mb:0}],['Alta',{res:100,erba:100,ombre:100,raggi:100,bloom:100,nuvole:100,part:100,tracce:100,mb:100}],['Massima',{res:140,erba:100,ombre:100,raggi:100,bloom:100,nuvole:100,part:100,tracce:100,mb:100}]];
+const OPT=[['Grafica'],['res','Risoluzione',40,140],['erba','Erba e fiori',0,100],['ombre','Ombre',0,100],['raggi','Raggi di sole',0,200],['bloom','Bagliore (bloom)',0,200],['nuvole','Nuvole',0,100],['onde','Altezza delle onde',0,200],['part','Particelle',0,100],['tracce','Tracce e impronte',0,100],['mb','Sfocatura di movimento',0,200],['neb','Nebbia',0,200],['ril','Rilievo delle superfici',0,200],['Immagine'],['lum','Luminosità',60,140],['con','Contrasto',70,130],['col','Colore',0,160],['Suono e comandi'],['vol','Volume',0,100],['sens','Sensibilità dei comandi',50,200]];
 /* ---------- WebGL ---------- */
 const cv=$('c'),gl=cv.getContext('webgl',{antialias:true,alpha:false,powerPreference:'high-performance'});
 if(!gl){$('start').querySelector('p').textContent='Questo browser non riesce ad aprire la grafica 3D.';$('play').hidden=true}
@@ -140,15 +140,20 @@ const GL1=`uniform float wv;vec3 gerst(vec2 p,float t){vec3 o=vec3(0.);float f;$
  GL2=`uniform float wv;vec3 gnorm(vec2 p,float t){vec3 n=vec3(0.);float f;${dN(GW,WQ)}return n*wv;}vec3 fnorm(vec2 p,float t){vec3 n=vec3(0.);float f;${dN(FW,1)}return n*(.3+.7*wv);}`;
 // texture mapping triplanare: la texture viene proiettata sui tre assi e mescolata secondo la normale
 // materiali: 1 pelo, 2 corteccia, 3 erba, 4 foglie, 5 pelle, 6 corazza, 7 roccia, 8 nervature, 9 pelo verticale
-const P1=prog(GL1+`attribute vec3 p,n;attribute vec4 c,ia,ib;uniform mat4 M,V;uniform vec3 E,pm;uniform float t,sw,md;varying vec3 w,N,O,Q;varying vec4 C;
+const P1=prog((gl.getParameter(gl.MAX_VERTEX_TEXTURE_IMAGE_UNITS)>0?'#define VTX\n':'')+'uniform sampler2D TM;uniform float tk;'+GL1+`attribute vec3 p,n;attribute vec4 c,ia,ib;uniform mat4 M,V;uniform vec3 E,pm;uniform float t,sw,md;varying vec3 w,N,O,Q;varying vec4 C;
 // ia = x, y, z, grandezza della copia; ib = rotazione e tinta. Il materiale 10 e l'erba, che si piega
-void main(){float a=cos(ib.x),b=sin(ib.x),mt=c.a,gr=step(9.5,mt)*step(mt,10.5);vec3 l=p*ia.w;if(gr>.5)l*=(1.-smoothstep(30.,46.,distance(ia.xz,E.xz)))*smoothstep(.4,1.5,distance(ia.xyz,E));
+void main(){float a=cos(ib.x),b=sin(ib.x),mt=c.a,gr=step(9.5,mt)*step(mt,10.5);vec3 l=p*ia.w;if(gr>.5){l*=(1.-smoothstep(30.,46.,distance(ia.xz,E.xz)))*smoothstep(.4,1.5,distance(ia.xyz,E));
+#ifdef VTX
+vec4 tz=texture2D(TM,ia.xz/184.+.5)*tk;float fz=clamp(tz.r+tz.a*1.15,0.,1.);l.y*=(1.-.82*fz)*(1.-.5*tz.b);l.xz*=1.+.7*fz+.5*tz.b;
+#endif
+}
 l=vec3(l.x*a+l.z*b,l.y,l.z*a-l.x*b)+ia.xyz;vec3 m=vec3(n.x*a+n.z*b,n.y,n.z*a-n.x*b);
 if(gr>.5){float h=p.y*ia.w;l.x+=sin(t*1.6+ia.x*.4+ia.z*.3)*h*.15;vec2 v=l.xz-pm.xz;float z=max(0.,1.-length(vec3(v.x,(ia.y-pm.y)*.6,v.y))/1.5);l.xz+=normalize(v+.001)*z*h*.9;l.y-=z*h*.4;}
 vec3 l0=l;if(md>.5&&md<1.5)l+=gerst(l.xz,t)*c.r;
 // ninfee e fiori d'acqua seguono la stessa onda
 if(mt>17.5){float fl=floor(mt);l+=gerst(l.xz,t)*(mt-fl)/.9;mt=fl>19.5?0.:fl-10.;}vec4 q=M*vec4(l,1.);float k=sw*max(q.y-1.,0.)*.018;q.x+=sin(t*1.3+q.x*.3+q.z*.2)*k;q.z+=cos(t*1.1+q.x*.2)*k;w=q.xyz;N=mat3(M)*m;O=l0;Q=m;C=vec4(c.rgb*ib.yzw,gr>.5?14.:mt);gl_Position=V*q;}`,
-SKY+`uniform sampler2D Sa,Sb;uniform mat4 La,Lb;uniform vec2 sz;
+SKY+`uniform sampler2D TM;uniform float tk;vec4 tt(vec2 p){return texture2D(TM,p/184.+.5)*tk;}
+uniform sampler2D Sa,Sb;uniform mat4 La,Lb;uniform vec2 sz;
 // ombra: confronta la distanza dal sole con quella salvata nella mappa, sfumando fra 4 punti vicini
 float tp(sampler2D s,vec2 u,float z){return step(z,dot(texture2D(s,u),vec4(1.,1./255.,1./65025.,1./16581375.)));}
 float bl(sampler2D s,vec2 u,float n,float z){vec2 p=u*n-.5,f=fract(p),b=(floor(p)+.5)/n;float e=1./n;return mix(mix(tp(s,b,z),tp(s,b+vec2(e,0.),z),f.x),mix(tp(s,b+vec2(0.,e),z),tp(s,b+vec2(e,e),z),f.x),f.y);}
@@ -164,6 +169,8 @@ float f=1.-exp(-pow(L*.0125*fgk,1.7));vec3 k;float a=al;
 if(md>.5){vec2 q=O.xz;float at=C.r,dp=C.g;vec3 g=gnorm(q,t)*at,m=vec3(0.,1.,0.)+g+fnorm(q,t)*(.35+.65*at)*exp(-L*.045);
 // cerchi sull'acqua quando la zanzara vola bassa
 vec2 v=w.xz-pm.xz;float rr=length(v),hh=max(pm.y-w.y,0.);m.xz-=v/max(rr,.05)*cos(rr*9.-t*13.)*.22*exp(-rr*1.1-hh*1.3);
+// scie: la mappa increspa l'acqua lungo il percorso e lascia un velo di schiuma
+float wk=tt(w.xz).g;if(L<45.){float e=.16;m.xz-=vec2(tt(w.xz+vec2(e,0.)).g-tt(w.xz-vec2(e,0.)).g,tt(w.xz+vec2(0.,e)).g-tt(w.xz-vec2(0.,e)).g)*.55;m.xz+=wk*.16*vec2(sin(q.x*13.+t*7.),cos(q.y*12.-t*6.));}
 float sw=shade(w,vec3(0.,1.,0.));vec3 n=normalize(m),r=reflect(d,n);r.y=abs(r.y);float fr=.05+.95*pow(1.-max(dot(-d,n),0.),4.);
 float de=1.-exp(-dp*1.5),cr=clamp(-g.y*1.7,0.,1.);vec3 body=mix(vec3(.30,.30,.17),vec3(.035,.15,.15),de);
 body+=vec3(.16,.26,.10)*cr*pow(max(dot(d,S)*.5+.5,0.),2.)+vec3(.05,.05,.03)*max(w.y,0.)*3.;
@@ -171,7 +178,7 @@ k=mix(body*mix(.6,1.,sw),skyc(r)*mix(.86,1.,sw),fr*.9)+(vec3(1.,.75,.4)*pow(max(
 // schiuma leggera: lungo la riva e sulle creste
 float lace=texture2D(B,q*.16+vec2(t*.008,-t*.006)).a*.6+texture2D(B,q*.37-vec2(t*.011,t*.007)).a*.55,
 ed=1.-smoothstep(.0,.2,dp+w.y*.9+.05*sin(t*.9+q.x*.7+q.y*.5)),fo=ed*smoothstep(.38,.8,lace)+smoothstep(.55,.95,cr)*smoothstep(.62,.95,lace)*.55;
-fo*=exp(-L*.022);k=mix(k,vec3(.95,.84,.70),clamp(fo,0.,1.)*.5);a=clamp(mix(.34,.93,de)+fr*.35+fo*.4,0.,1.);}
+fo+=smoothstep(.22,.75,wk*(.25+1.1*lace))*.6;fo*=exp(-L*.022);k=mix(k,vec3(.95,.84,.70),clamp(fo,0.,1.)*.5);a=clamp(mix(.34,.93,de)+fr*.35+fo*.4,0.,1.);}
 else{
 // materiale PBR: colore base, rugosita, metallo, luce che attraversa (tr), lanugine (fz)
 vec3 n=normalize(N),b=C.rgb*tint;float mi=floor(C.a+.5),ro=.6,me=0.,tr=0.,fz=0.,ao=1.,ir=0.;
@@ -182,10 +189,14 @@ vec3 o=O*sc,g=pow(abs(Q),vec3(4.));g/=g.x+g.y+g.z;float h=ve>.5?g.x*sm(o.yz)+g.y
 if(ma.z>.5)h=mix(h,sm(o.xz*.23+.3),.35);
 b*=mix(vec3(1.),mix(vec3(.5,.48,.52),vec3(1.5,1.46,1.36),h),st);ao=mix(1.,.45+.75*h,st);
 ro=dot(ma,vec4(.78,.94,.93,.58))+dot(mb,vec4(.33,.34,.82,.42))-me*.1+(.5-h)*.3;tr=ma.w*.5+mb.w*.45;fz=ma.x;
+// impronte e sentieri: terra scoperta, infossata, con i bordi che prendono luce
+vec2 tg=vec2(0.);float ts=0.;if(ma.z>.5&&L<75.){vec4 k4=tt(w.xz);ts=clamp(k4.r*1.3+k4.a*.8,0.,1.);if(L<28.){float e=.07;vec4 z1=tt(w.xz+vec2(e,0.))-tt(w.xz-vec2(e,0.)),z2=tt(w.xz+vec2(0.,e))-tt(w.xz-vec2(0.,e));tg=vec2(z1.r+z1.a*.5,z2.r+z2.a*.5)*(1.-L/28.);}
+b=mix(b,vec3(.43,.33,.22)*(.55+.8*h),ts*.82);ao*=1.-.3*ts;ro=mix(ro,.8,ts);}
 // riva bagnata: terra, corteccia e sassi vicino all'acqua sono piu scuri e lucidi
 float we=(ma.y+ma.z+mb.z)*(1.-smoothstep(.08,.62,w.y+(h-.5)*.35));b*=1.-.5*we;ro=mix(ro,.2+.25*h,we);
 #ifdef GL_OES_standard_derivatives
 vec3 X=dFdx(w),Y=dFdy(w),r1=cross(Y,n),r2=cross(n,X);float D=dot(X,r1),fa=clamp(1.3-L/26.,0.,1.);n=normalize(abs(D)*n-bu*bmk*(1.-we*.6)*fa*sign(D)*(dFdx(h)*r1+dFdy(h)*r2)+n*1e-9);ro=mix(max(ro,.5),ro,fa);
+n=normalize(n+vec3(tg.x,0.,tg.y)*1.15);
 #endif
 }
 if(dot(n,d)>0.&&al<1.)n=-n;ro=clamp(ro,.07,1.);
@@ -320,6 +331,26 @@ function drawP(hh,em,e){if(time>=pEnd)return;gl.useProgram(PA.p);const u=PA.u;gl
 const MOTES=2600,LEAVES=150;let SPORES=0;let ab=null;function initA(){ab=gl.createBuffer();const d=[];for(let i=0;i<MOTES+LEAVES;i++)for(let k=0;k<6;k++)d.push(random());const add=(x,y,z,g)=>{d.push(x,y,z,random(),random(),random()*.98+g);SPORES++};lum.forEach((p,i)=>{for(let k=0;k<34;k++){const a=random()*6.28,q=random()*1.2;add(p[0]+cos(a)*q,p[1]+.25,p[2]+sin(a)*q,i%3==2?1.01:0)}});for(const n of nests)for(let k=0;k<26;k++)add(n[0]+random()-.5,.6,n[2]+random()-.5,1.01);gl.bindBuffer(gl.ARRAY_BUFFER,ab);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(d),gl.STATIC_DRAW)}
 function drawA(hh,e,only){if(!ab)initA();gl.useProgram(PB.p);const u=PB.u;gl.uniformMatrix4fv(u.V,false,VP);gl.uniform3fv(u.E,e);gl.uniform3fv(u.S,SUN);gl.uniform3fv(u.pm,G.p);gl.uniform1f(u.t,time);gl.uniform1f(u.z,hh/(2*Math.tan((W<Hh?1.32:1.08)/2))*2);gl.uniform1i(u.Sa,5);gl.uniformMatrix4fv(u.La,false,SM[0].m);gl.bindBuffer(gl.ARRAY_BUFFER,ab);for(let i=0;i<2;i++){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,3,gl.FLOAT,false,24,i*12)}gl.disableVertexAttribArray(2);
  if(!only){gl.uniform1f(u.md,1);gl.depthMask(true);gl.drawArrays(gl.POINTS,MOTES,LEAVES*OP.part/100|0);gl.depthMask(false);gl.uniform1f(u.md,0);gl.drawArrays(gl.POINTS,0,MOTES*OP.part/100*(ad>.6?1:.5)|0)}gl.uniform1f(u.md,2);if(OP.part>0)gl.drawArrays(gl.POINTS,MOTES+LEAVES,SPORES);gl.disableVertexAttribArray(1)}
+/* ---------- trail mapping ----------
+   una mappa dall'alto di tutta la palude (1 punto = 9 cm) in cui chi si muove lascia il segno:
+   rosso = orme e terra calpestata, verde = scie sull'acqua, blu = erba spostata dal volo, alfa = sentieri fissi degli animali.
+   I primi tre svaniscono col tempo, i sentieri restano */
+const TN=min(2048,gl.getParameter(gl.MAX_TEXTURE_SIZE)),P13=prog(`attribute vec3 p;attribute vec4 c;uniform float n;varying vec4 C;void main(){gl_Position=vec4(p.xy/92.,0.,1.);gl_PointSize=max(p.z/92.*n,2.);C=c;}`,`varying vec4 C;void main(){float d=length(gl_PointCoord*2.-1.);if(d>1.)discard;gl_FragColor=C*(1.-smoothstep(.35,1.,d));}`),
+ P14=prog(QV,`uniform vec4 k;void main(){gl_FragColor=k;}`),TR={t:gl.createTexture(),f:gl.createFramebuffer(),b:gl.createBuffer()};
+gl.activeTexture(gl.TEXTURE7);gl.bindTexture(gl.TEXTURE_2D,TR.t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,TN,TN,0,gl.RGBA,gl.UNSIGNED_BYTE,null);for(const k of[gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,k,gl.LINEAR);for(const k of[gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,k,gl.CLAMP_TO_EDGE);gl.bindFramebuffer(gl.FRAMEBUFFER,TR.f);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,TR.t,0);gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+let TL=[],tClear=true,tRow=16,tLast=0;const PATHS=[];
+const mark2=(x,z,q,R,G2,B2,A)=>{if(TL.length<6000)TL.push([x,z,q,R,G2,B2,A])},wake=(x,z,q,k)=>mark2(x,z,q,0,k,0,0);
+// sentieri: collegano le zone dove vivono le prede passando per la riva
+function paths(P){if(PATHS.length)return;const L=[...P,P[0]];for(let i=0;i<P.length;i++){const a=L[i],b=L[i+1],n=Math.ceil(hypot(b[0]-a[0],b[2]-a[2])/.42),dx=(b[2]-a[2])/n,dz=-(b[0]-a[0])/n,l=hypot(dx,dz)||1;for(let k=0;k<n;k++){const f=k/n,o=sin(PI*f)*(sin(f*9+i*2)*5+sin(f*23+i)*1.6);let x=mix(a[0],b[0],f)+dx/l*o,z=mix(a[2],b[2],f)+dz/l*o;for(const t of trees){const u=x-t[0],v=z-t[2],d=hypot(u,v)||.1,m=t[3]+1.7;if(d<m){x=t[0]+u/d*m;z=t[2]+v/d*m}}if(H(x,z)>.06)PATHS.push([x,z])}}
+ const x=base.getContext('2d');x.fillStyle='#b3925f';for(const[u,v]of PATHS)x.fillRect(u+99.5,v+99.5,1.1,1.1)}
+function trailReset(){TL=[];tClear=true;PATHS.forEach(([x,z],i)=>mark2(x,z,.62+.28*hs(i,2),0,0,0,.16+.14*hs(i,5)))}
+// passi delle prede: due zoccoli in diagonale a ogni appoggio, ciascuno con due unghie
+function tread(q){const f=Math.floor(q.ph/PI),c=cos(q.ya),s=sin(q.ya),k=kinds[q.k];random()<.5&&mark2(q.p[0],q.p[2],.8,.03,0,0,0);if(q.tf===f)return;q.tf=f;for(const[a,b]of f%2?[[1,1],[-1,-1]]:[[-1,1],[1,-1]])for(const u of[-.075,.075]){const x=k.hip[0]*a*.8+u,z=k.hip[2]*b+.22;mark2(q.p[0]+x*c+z*s,q.p[2]-x*s+z*c,.2,1,0,0,0)}}
+function trails(){const on=OP.tracce>0;if(on||tClear){gl.bindFramebuffer(gl.FRAMEBUFFER,TR.f);gl.viewport(0,0,TN,TN);gl.disable(gl.DEPTH_TEST);if(tClear){tClear=false;gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.clearColor(0,0,0,1)}gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);
+  // dissolvenza: una striscia per fotogramma, circa 4 giri al secondo
+  if(tRow>=16&&time-tLast>.25){tRow=0;tLast=time}if(tRow<16){gl.enable(gl.SCISSOR_TEST);gl.scissor(0,tRow*TN/16,TN,TN/16);gl.blendEquation(gl.FUNC_REVERSE_SUBTRACT);gl.useProgram(P14.p);gl.uniform4f(P14.u.k,1/255,9/255,5/255,0);quad();gl.blendEquation(gl.FUNC_ADD);gl.disable(gl.SCISSOR_TEST);tRow++}
+  if(TL.length){gl.useProgram(P13.p);gl.uniform1f(P13.u.n,TN);gl.bindBuffer(gl.ARRAY_BUFFER,TR.b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(TL.flat()),gl.DYNAMIC_DRAW);gl.enableVertexAttribArray(0);gl.disableVertexAttribArray(1);gl.enableVertexAttribArray(2);gl.vertexAttribPointer(0,3,gl.FLOAT,false,28,0);gl.vertexAttribPointer(2,4,gl.FLOAT,false,28,12);gl.drawArrays(gl.POINTS,0,TL.length);TL=[]}
+  gl.bindFramebuffer(gl.FRAMEBUFFER,null)}else if(TL.length>500)TL=TL.slice(-200);gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,TR.t)}
 /* ---------- motion blur ----------
    dalla profondita si ricava il punto del mondo sotto ogni pixel, si guarda dov'era nel fotogramma prima
    e si sfuma lungo quella direzione: cio che e vicino corre di piu, il cielo quasi niente. La zanzara resta nitida */
@@ -362,7 +393,7 @@ const CR=640,CS=32,cl3=[];let cph=0,ctm=0,NZ,clOn=0;
  gl.bindTexture(gl.TEXTURE_2D,null);gl.bindFramebuffer(gl.FRAMEBUFFER,null)}
 const cq=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,cq);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,0,3,-1,0,-1,3,0]),gl.STATIC_DRAW);
 function clouds(){if(cph===0)ctm=time;const h=CR/CS,y=Math.floor(cph*h);gl.bindFramebuffer(gl.FRAMEBUFFER,cl3[2].f);gl.viewport(0,0,CR,CR);gl.enable(gl.SCISSOR_TEST);gl.scissor(0,y,CR,Math.floor((cph+1)*h)-y);gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST);
- gl.useProgram(P3.p);gl.uniform3fv(P3.u.S,SUN);gl.uniform1f(P3.u.T,ctm);gl.uniform1f(P3.u.R,CR);gl.uniform1i(P3.u.Nz,4);gl.enableVertexAttribArray(0);gl.disableVertexAttribArray(1);gl.disableVertexAttribArray(2);gl.bindBuffer(gl.ARRAY_BUFFER,cq);gl.vertexAttribPointer(0,3,gl.FLOAT,false,0,0);gl.drawArrays(gl.TRIANGLES,0,3);
+ gl.useProgram(P3.p);gl.uniform3fv(P3.u.S,SUN);gl.uniform1f(P3.u.T,ctm);gl.uniform1f(P3.u.R,CR);gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,NZ);gl.uniform1i(P3.u.Nz,4);gl.enableVertexAttribArray(0);gl.disableVertexAttribArray(1);gl.disableVertexAttribArray(2);gl.bindBuffer(gl.ARRAY_BUFFER,cq);gl.vertexAttribPointer(0,3,gl.FLOAT,false,0,0);gl.drawArrays(gl.TRIANGLES,0,3);
  gl.disable(gl.SCISSOR_TEST);gl.bindFramebuffer(gl.FRAMEBUFFER,null);if(++cph===CS){cph=0;cl3.push(cl3.shift())}
  for(const i of[0,1]){gl.activeTexture(gl.TEXTURE2+i);gl.bindTexture(gl.TEXTURE_2D,cl3[i].t)}}
 /* ---------- texture: disegni in scala di grigi che si ripetono senza bordi ---------- */
@@ -381,7 +412,7 @@ function clouds(){if(cph===0)ctm=time;const h=CR/CS,y=Math.floor(cph*h);gl.bindF
   (u,v)=>{const w=.03*tn(u,v,7,7,71),a=wo(u+w,v,8,72),b=wo(u,v+w,22,73);return .7*max(0,1-(a[1]-a[0])*7)+.4*max(0,1-(b[1]-b[0])*4)+.3*fb(u,v,6,74)}];
  const ch=F.map(f=>{const o=new Float32Array(N*N);let m=0,q=0;for(let j=0;j<N;j++)for(let i=0;i<N;i++){const v=f(i/N,j/N);o[j*N+i]=v;m+=v;q+=v*v}m/=N*N;q=sqrt(q/N/N-m*m);return o.map(v=>cl(.5+(v-m)/q*.2)*255)});
  const an=gl.getExtension('EXT_texture_filter_anisotropic');for(let k=0;k<2;k++){const d=new Uint8Array(N*N*4);for(let i=0;i<N*N;i++)for(let c=0;c<4;c++)d[i*4+c]=ch[k*4+c][i];gl.activeTexture(gl.TEXTURE0+k);gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,N,N,0,gl.RGBA,gl.UNSIGNED_BYTE,d);gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);if(an)gl.texParameterf(gl.TEXTURE_2D,an.TEXTURE_MAX_ANISOTROPY_EXT,4)}
- gl.useProgram(P1.p);gl.uniform1i(P1.u.A,0);gl.uniform1i(P1.u.B,1);gl.uniform1i(P1.u.Ca,2);gl.uniform1i(P1.u.Sa,5);gl.uniform1i(P1.u.Sb,6);gl.uniform2f(P1.u.sz,SN[0],SN[1]);gl.uniform1i(P1.u.Cb,3)}
+ gl.useProgram(P1.p);gl.uniform1i(P1.u.A,0);gl.uniform1i(P1.u.B,1);gl.uniform1i(P1.u.Ca,2);gl.uniform1i(P1.u.TM,4);gl.uniform1i(P1.u.Sa,5);gl.uniform1i(P1.u.Sb,6);gl.uniform2f(P1.u.sz,SN[0],SN[1]);gl.uniform1i(P1.u.Cb,3)}
 /* ---------- costruttore di forme ---------- */
 const hx=h=>[1,3,5].map(i=>parseInt(h.substr(i,2),16)/255),jit=(c,a=.08)=>{const k=1+R(-a,a);return c.map(v=>v*k)};
 let det=1;class B{constructor(){this.d=[];this.m=T();this.mt=0}
@@ -582,17 +613,17 @@ const save=()=>{try{localStorage.setItem('zanzara1',JSON.stringify(best))}catch(
 const kinds={deer:{r:[1.05,1.1,2.2],y:3.65,sc:.24,leg:'dleg',hip:[.62,2.95,1.25],tail:[4,-2.05],bl:1},boar:{r:[1.15,1.15,2],y:2,sc:.32,leg:'bleg',hip:[.65,1.4,1.05],tail:[2.3,-1.95],bl:1.35},boss:{r:[4,3,4.4],y:3,sc:.42,bl:1.2}};
 const mkPrey=(k,p)=>({k,p:[...p],ya:R(6),al:0,wary:0,go:null,wt:R(5),sw:0,ph:0});
 const need=()=>35+G.lv*25;
-function fresh(s){sd=4242;frogs.length=0;
+function fresh(s){trailReset();sd=4242;frogs.length=0;
  G={p:[...START],ya:atan2(first[0]-START[0],first[2]-START[2]),pi:0,ro:0,v:[0,0,0],hp:3,mx:3,en:62,xp:0,lv:1,up:{},eggs:0,gen:1,drunk:0,t:0,dcd:0,dt:0,inv:2,on:null,off:null,per:null,lh:0,stuck:null,hint:0,bossOn:0,won:0,nest:null,ncd:0,...s};
  G.prey=[mkPrey('deer',first)];for(let i=0;i<6;i++)G.prey.push(mkPrey(i%2?'deer':'boar',spot(.5,3,24,76,(x,z)=>G.prey.every(q=>hypot(q.p[0]-x,q.p[2]-z)>16))));
  const near=pads.filter(p=>far(p[0],p[2],17)&&hypot(p[0],p[2])>16);for(const p of near){if(frogs.length<9&&frogs.every(f=>hypot(f.p[0]-p[0],f.p[2]-p[2])>14))frogs.push({p:[p[0],.08,p[2]],ya:R(6),st:0,t:R(2),s:1,tg:null})}
- G.fl=[];addFly('dfly',2);if(G.lv>=3)addFly('dfly',1);if(G.lv>=4)addFly('bat',1);webs.forEach(w=>w.off=0)}
+ if(!PATHS.length){paths(G.prey.map(q=>q.p));trailReset()}G.fl=[];addFly('dfly',2);if(G.lv>=3)addFly('dfly',1);if(G.lv>=4)addFly('bat',1);webs.forEach(w=>w.off=0)}
 function addFly(k,n){while(n--){const p=spot(-3,3,30,75,(x,z)=>hypot(x-G.p[0],z-G.p[2])>25);G.fl.push({k,p:[p[0],k=='bat'?11:4,p[2]],ya:R(6),st:0,t:R(1,4),c:[p[0],p[2]]})}}
 const U=k=>G.up[k]||0;
 function say(s,t=3){const m=$('msg');m.textContent=s;m.classList.add('on');msgT=t}
 const burst=(p,c,n=10,v=4)=>emit(n*5,()=>{const q=rv(v*(.25+.6*random()));q[1]=abs(q[1])*.9;return{p:near(p,.15),v:q,c,l:.6+random()*.9,s:.016+random()**2*.05,y:sea(p[0],p[2])+.04,g:10,k:1.2}}),
  // acqua: corona di gocce piu un velo di vapore
- splash=(p,n=40,v=3)=>{const y=sea(p[0],p[2]);emit(n*2,i=>{const a=random()*6.28,q=v*(.25+.5*random());return{p:[p[0]+cos(a)*.12,y+.03,p[2]+sin(a)*.12],v:[cos(a)*q*.55,q*1.25,sin(a)*q*.55],c:[.82,.80,.72],a:.6,l:.45+random()*.5,s:.008+random()**2*.026,y,g:10,k:.5}});emit(n>>3,()=>({p:[p[0],y+.1,p[2]],v:rv(.5),c:[.85,.75,.62],a:.5,l:.9,s:.22,g:-.3,k:1.5,t:3}))},
+ splash=(p,n=40,v=3)=>{const y=sea(p[0],p[2]);wake(p[0],p[2],.16+v*.15,v<1.6?.20:min(.7,v*.14));emit(n*2,i=>{const a=random()*6.28,q=v*(.25+.5*random());return{p:[p[0]+cos(a)*.12,y+.03,p[2]+sin(a)*.12],v:[cos(a)*q*.55,q*1.25,sin(a)*q*.55],c:[.82,.80,.72],a:.6,l:.45+random()*.5,s:.008+random()**2*.026,y,g:10,k:.5}});emit(n>>3,()=>({p:[p[0],y+.1,p[2]],v:rv(.5),c:[.85,.75,.62],a:.5,l:.9,s:.22,g:-.3,k:1.5,t:3}))},
  // polline e polvere sollevati da terra
  puff=(p,c,n=26)=>emit(n,i=>{const q=rv(1.5);q[1]=abs(q[1])*.7+.2;return i%3?{p:near(p,.15),v:q,c:[1,.86,.42],l:1+random()*1.3,s:.03+random()*.04,g:-.25,k:2.2,t:2}:{p:near(p,.15),v:q,c,a:.55,l:.8+random()*.5,s:.13+random()*.14,g:-.1,k:2.6,t:3}});
 /* ---------- audio ---------- */
@@ -673,8 +704,8 @@ function step(dt){time+=dt;if(msgT>0&&(msgT-=dt)<=0)$('msg').classList.remove('o
  if(!G.on)G.en-=1.35*(G.per?.35:1)*.8**U('met')*dt;
  /* prede */
  let nq=null,nd=1e9;for(const q of G.prey){const k=kinds[q.k];q.wary-=dt;q.sw=max(0,q.sw-dt*1.5);if(G.on!==q&&!(G.per&&G.per.q===q))q.al=max(0,q.al-dt*.13);
-  if(q.k!='boss'){q.wt-=dt;if(!q.go&&q.wt<0&&G.on!==q){for(let i=0;i<8;i++){const a=random()*2*PI,g=[q.p[0]+sin(a)*9,q.p[2]+cos(a)*9];if(H(...g)>.35&&hypot(...g)<76){q.go=g;break}}q.wt=4+random()*6}
-   if(q.go&&G.on!==q){const a=atan2(q.go[0]-q.p[0],q.go[1]-q.p[2]);q.ya=turn(q.ya,a,1.3*dt);const v=1.6*dt,x=q.p[0]+sin(q.ya)*v,z=q.p[2]+cos(q.ya)*v;q.ph+=dt*4;if(H(x,z)>.1&&trees.every(t=>hypot(t[0]-x,t[2]-z)>t[3]+1.6)){q.p[0]=x;q.p[2]=z}else q.go=null;if(q.go&&hypot(q.go[0]-x,q.go[1]-z)<1)q.go=null}q.p[1]=H(q.p[0],q.p[2])}
+  if(q.k!='boss'){q.wt-=dt;if(!q.go&&q.wt<0&&G.on!==q){for(let i=0;i<8;i++){const a=random()*2*PI;let g=[q.p[0]+sin(a)*9,q.p[2]+cos(a)*9];if(i<5&&PATHS.length){const w=PATHS[random()*PATHS.length|0],d=hypot(w[0]-q.p[0],w[1]-q.p[2]);if(d<5||d>17)continue;g=[...w]}if(H(...g)>.35&&hypot(...g)<76){q.go=g;break}}q.wt=4+random()*6}
+   if(q.go&&G.on!==q){const a=atan2(q.go[0]-q.p[0],q.go[1]-q.p[2]);q.ya=turn(q.ya,a,1.3*dt);const v=1.6*dt,x=q.p[0]+sin(q.ya)*v,z=q.p[2]+cos(q.ya)*v;q.ph+=dt*4;if(H(x,z)>.1&&trees.every(t=>hypot(t[0]-x,t[2]-z)>t[3]+1.6)){q.p[0]=x;q.p[2]=z;tread(q)}else q.go=null;if(q.go&&hypot(q.go[0]-x,q.go[1]-z)<1)q.go=null}q.p[1]=H(q.p[0],q.p[2])}
   const s=surf(q,G.p);if(s.d<nd&&(q.k!='boss'||q.f.st==3)){nd=s.d;nq=q}if(!G.on&&!G.per&&s.n<1.12&&s.n>.01){const f=1.12/s.n;G.p=toW(q,s.l.map(v=>v*f))}}
  G.can=!G.on&&nd<3.2&&nq.wary<=0&&(!G.per||G.per.q===nq);G.spot=G.on||G.per||G.stuck?null:findSpot();
  if(G.stuck){G.stT-=dt;if(G.free>=4){G.stuck.off=5;G.stuck=null;G.inv=1;say('Libera!',1.2)}else if(G.stT<0){const w=G.stuck;w.off=6;G.stuck=null;hurt('Mangiata dal ragno',null)}}
@@ -698,18 +729,20 @@ function step(dt){time+=dt;if(msgT>0&&(msgT-=dt)<=0)$('msg').classList.remove('o
   const sy=sea(G.p[0],G.p[2]);G.p[1]=cl(G.p[1],sy+.4,12.3);
   // sfiorando l'acqua le zampe alzano spruzzi; nello scatto resta una scia luminosa
   if(G.p[1]<sy+.62&&H(G.p[0],G.p[2])<-.12&&random()<dt*16)splash(G.p,fast>1?16:7,fast>1?2.6:1.5);
+  // sotto la zanzara: scia sull'acqua, solco nell'erba. Piu vola bassa, piu si vede
+  {const up=G.p[1]-sy,wt=H(G.p[0],G.p[2])<-.05,lim=G.dt>0?2.4:1.5;const qx=G.p[0]-old[0],qz=G.p[2]-old[2],ql=min(hypot(qx,qz),2),st=Math.floor(((G.wd||0)%.14+ql)/.14);G.wd=(G.wd||0)%.14+ql;if(up<lim)for(let i=0;i<st;i++){const k=(1-up/lim)**.7,f=(i+random())/st,x=old[0]+qx*f,z=old[2]+qz*f;if(wt){const sd2=(random()-.5)*.22;wake(x+sd2,z-sd2,.15+.2*up+random()*.1,(G.dt>0?.40:.28)*k*(.5+random()))}else mark2(x,z,.42,0,0,.22*k,0)}}
   if(G.dt>0)emit(3,()=>({p:near([G.p[0]-sin(G.ya)*.3,G.p[1],G.p[2]-cos(G.ya)*.3],.16),v:[-sin(G.ya)*2+(random()-.5),(random()-.5)*.8,-cos(G.ya)*2+(random()-.5)],c:[1,.78,.42],a:.8,l:.45+random()*.4,s:.05+random()*.05,g:0,k:2,t:1}));
   for(const w of webs)if((w.off-=dt)<0&&G.inv<=0){const a=sub(old,w.p),b=sub(G.p,w.p),da=dot(a,w.n),db=dot(b,w.n);if(da*db<=0&&hypot(b[1],hypot(b[0],b[2]))<2.6){G.stuck=w;G.free=0;G.stT=3.2;G.kn=null;say('Ragnatela! Tocca Scatto più volte per liberarti!',3);beep(300,120,.3)}}}
  for(let i=0;i<3;i++)G.v[i]=(G.p[i]-old[i])/dt;
  /* rane: 0 attesa, 1 mira, 2 lingua, 3 riposo */
- for(const f of frogs){f.t-=dt;const b=f.boss,m=[f.p[0]+sin(f.ya)*1.2*f.s,f.p[1]+.85*f.s,f.p[2]+cos(f.ya)*1.2*f.s],d=dist(m,G.p),a=atan2(G.p[0]-f.p[0],G.p[2]-f.p[2]);f.m=m;
+ for(const f of frogs){f.t-=dt;const b=f.boss;if(b&&random()<dt*6)wake(f.p[0]+(random()-.5)*3,f.p[2]+(random()-.5)*3,4.6,.10);const m=[f.p[0]+sin(f.ya)*1.2*f.s,f.p[1]+.85*f.s,f.p[2]+cos(f.ya)*1.2*f.s],d=dist(m,G.p),a=atan2(G.p[0]-f.p[0],G.p[2]-f.p[2]);f.m=m;
   if(f.st==0){if(d<(b?34:10.5)){f.ya=turn(f.ya,a,(b?2.2:2.6)*dt);if(f.t<0&&!G.on&&!G.stuck&&G.inv<=0&&abs(turn(f.ya,a,9)-f.ya)<.4){f.st=1;f.t=b?.85:.75;beep(140,190,.25,'square',.07)}}}
   else if(f.st==1){f.ya=turn(f.ya,a,3*dt);if(f.t<0){f.st=2;f.t=.36;splash([m[0],0,m[2]],b?90:22,b?6:2.6);f.tg=G.p.map((v,i)=>v+G.v[i]*.13);f.hit=0;beep(900,200,.15)}}
   else if(f.st==2){const e=1-f.t/.36;f.ex=e<.4?e/.4:1-(e-.4)/.6;if(e>.3&&!f.hit){f.hit=1;if(dist(f.tg,G.p)<(b?1.6:.95))hurt(b?'Ingoiata dalla rana gigante':'Presa da una rana',m)}if(f.t<0){f.st=3;f.t=b?6:2.4;f.ex=0}}
   else if(f.t<0&&G.on!==b||f.t<0&&!b){f.st=0;f.t=b?.6:.5}}
  /* cacciatori volanti */
  for(const f of G.fl){f.t-=dt;const bt=f.k=='bat',d=dist(f.p,G.p);let tx,sp=5;if(f.st==0){const q=time*.35+f.c[0];tx=[f.c[0]+sin(q)*13,bt?11:4+sin(q*2)*1.5,f.c[1]+cos(q)*13];if(f.t<0&&d<(bt?24:15)&&!G.on&&!G.stuck&&!G.per){f.st=1;f.t=bt?3.6:4.6;beep(bt?1500:260,bt?900:420,.3,'sawtooth',.05)}}
-  else if(f.st==1){tx=G.p;sp=bt?11.5:9.2;if(d<(bt?1.25:.95)){hurt(bt?'Catturata dal pipistrello':'Presa da una libellula',f.p);f.t=0}if(f.t<=0||G.on||G.per){f.st=0;f.t=bt?8:6;f.c=[f.p[0]*.8,f.p[2]*.8]}}
+  else if(f.st==1){tx=G.p;if(H(f.p[0],f.p[2])<-.05&&f.p[1]<1.9)wake(f.p[0],f.p[2],.35,min(.3,dt*5));sp=bt?11.5:9.2;if(d<(bt?1.25:.95)){hurt(bt?'Catturata dal pipistrello':'Presa da una libellula',f.p);f.t=0}if(f.t<=0||G.on||G.per){f.st=0;f.t=bt?8:6;f.c=[f.p[0]*.8,f.p[2]*.8]}}
   const v=sub(tx,f.p),l=hypot(...v)||1;f.ya=turn(f.ya,atan2(v[0],v[2]),(f.st?2.5:2)*dt);f.p[0]+=sin(f.ya)*sp*dt;f.p[2]+=cos(f.ya)*sp*dt;f.p[1]+=cl(v[1],-1,1)*sp*.6*dt;f.p[1]=max(f.p[1],max(H(f.p[0],f.p[2]),0)+1)}
  /* uova */
  for(const n of nests)if(dist(n,G.p)<3.2&&G.ncd<0&&G.eggs<3){if(G.en>=45){G.eggs++;G.en-=22;G.nest=n;G.ncd=14;burst(n,wh,12);say('Uova deposte: se muori riparti da qui.',3);beep(500,1000,.3)}else if(G.ncd<-2){G.ncd=-1;if(msgT<=0)say('Ti serve più sangue per deporre le uova.',2)}}
@@ -758,8 +791,8 @@ function draw(dt){for(const f of frogs){f.o=f.o||[...f.p];const q=float(f.o);for
  const f=pf?1-Math.exp(-dt*9):1,f2=pf?1-Math.exp(-dt*14):1;cam=cam.map((v,i)=>mix(v,ce[i],f));tgt=tgt.map((v,i)=>mix(v,ct[i],f2));if(pf&&dist(cam,ce)>12){cam=[...ce];tgt=[...ct]}
  if(pf)for(const t of trees){const x=cam[0]-t[0],z=cam[2]-t[2],d=hypot(x,z)||.1,m=t[3]+.4;if(d<m){cam[0]=t[0]+x/d*m;cam[2]=t[2]+z/d*m}}
  cam[1]=max(cam[1],sea(cam[0],cam[2])+.45);const e=[...cam];if(shake>0&&!RM)for(let i=0;i<3;i++)e[i]+=(random()-.5)*shake*.5;
- VP=mul(persp(W<Hh?1.32:1.08,W/Hh,.12,330),look(e,tgt));if(OP.ombre>0||!SM[1].m)shadows();if(OP.nuvole>0||!clOn){clOn=1;clouds()}const vo=volOn();if(vo)volume(e,W<Hh?1.32:1.08,W/Hh);gl.viewport(0,0,cv.width,cv.height);gl.clear(gl.DEPTH_BUFFER_BIT|gl.COLOR_BUFFER_BIT);
- for(let i=0;i<3;i++)gl.enableVertexAttribArray(i);cur=null;zero();gl.useProgram(P1.p);const u=P1.u;gl.uniformMatrix4fv(u.V,false,VP);gl.uniform3fv(u.S,SUN);gl.uniform3fv(u.E,e);gl.uniform1f(u.t,time);gl.uniform3fv(u.pm,g.p);gl.uniform1f(u.cp,cph/CS);gl.uniform1f(u.wv,OP.onde/100);gl.uniform1f(u.shs,OP.ombre/100);gl.uniform1f(u.fgk,OP.neb/100);gl.uniform1f(u.bmk,OP.ril/100);gl.uniform1f(u.cl,OP.nuvole/100);gl.uniformMatrix4fv(u.La,false,SM[0].m);gl.uniformMatrix4fv(u.Lb,false,SM[1].m);
+ VP=mul(persp(W<Hh?1.32:1.08,W/Hh,.12,330),look(e,tgt));if(OP.ombre>0||!SM[1].m)shadows();if(OP.nuvole>0||!clOn){clOn=1;clouds()}trails();const vo=volOn();if(vo)volume(e,W<Hh?1.32:1.08,W/Hh);gl.viewport(0,0,cv.width,cv.height);gl.clear(gl.DEPTH_BUFFER_BIT|gl.COLOR_BUFFER_BIT);
+ for(let i=0;i<3;i++)gl.enableVertexAttribArray(i);cur=null;zero();gl.useProgram(P1.p);const u=P1.u;gl.uniformMatrix4fv(u.V,false,VP);gl.uniform3fv(u.S,SUN);gl.uniform3fv(u.E,e);gl.uniform1f(u.t,time);gl.uniform3fv(u.pm,g.p);gl.uniform1f(u.cp,cph/CS);gl.uniform1f(u.wv,OP.onde/100);gl.uniform1f(u.tk,OP.tracce/100);gl.uniform1f(u.shs,OP.ombre/100);gl.uniform1f(u.fgk,OP.neb/100);gl.uniform1f(u.bmk,OP.ril/100);gl.uniform1f(u.cl,OP.nuvole/100);gl.uniformMatrix4fv(u.La,false,SM[0].m);gl.uniformMatrix4fv(u.Lb,false,SM[1].m);
  gl.disable(gl.BLEND);gl.depthMask(false);gl.uniform1f(u.md,2);gl.uniform1f(u.sw,0);D(M.sky,T(e[0],e[1],e[2]));gl.depthMask(true);gl.enable(gl.DEPTH_TEST);gl.uniform1f(u.md,0);gl.uniform1f(u.sw,1);D(world,T());
  const vd=nrm([tgt[0]-e[0],0,tgt[2]-e[2]]),vis=p=>{const x=p[0]-e[0],z=p[2]-e[2];return hypot(x,z)<100&&x*vd[0]+z*vd[2]>-9};
  // solo le copie dentro il campo visivo; gli alberi lontani usano il modello leggero
@@ -822,6 +855,6 @@ if(gl){let last=0,slow=0,live=true;const frame=n=>{if(!live)return;const raw=(n-
  const hot=window.claude?.hot,boot=d=>{menu();applyO();if(d&&d.v==1&&d.g){load(d);pause()}requestAnimationFrame(frame)};
  hot?.snapshot?.(()=>mode=='play'||mode=='pause'?pack():{});
  hot?.ready?hot.ready(boot):boot(hot?.data??{});
- window.zz={stat,treeV,reedV,grass,flowers,LEG,land,findSpot,trees,spots,get G(){return G},get mode(){return mode},set mode(m){mode=m},step,draw,ui,start,boss,stop(){live=false},bite:setB,J,frogs,webs,nests,world,cam:()=>cam,surf,size(){fix=1;siz()},OP,pack,load}}
+ window.zz={PATHS,mark2,stat,treeV,reedV,grass,flowers,LEG,land,findSpot,trees,spots,get G(){return G},get mode(){return mode},set mode(m){mode=m},step,draw,ui,start,boss,stop(){live=false},bite:setB,J,frogs,webs,nests,world,cam:()=>cam,surf,size(){fix=1;siz()},OP,pack,load}}
 }
 </script></body></html>
