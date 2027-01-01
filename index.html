@@ -244,12 +244,54 @@ function use7(e){gl.useProgram(P7.p);for(let i=0;i<3;i++)gl.enableVertexAttribAr
 function glowPass(e){bloomSize();const A=BL.a,bind=t=>{gl.activeTexture(gl.TEXTURE7);gl.bindTexture(gl.TEXTURE_2D,t)},to=q=>{gl.bindFramebuffer(gl.FRAMEBUFFER,q.f);gl.viewport(0,0,q.w,q.h)};
  bind(BL.s);gl.copyTexSubImage2D(gl.TEXTURE_2D,0,0,0,0,0,BL.w,BL.h);gl.depthMask(false);gl.disable(gl.BLEND);to(A[0]);gl.useProgram(P8.p);gl.uniform1i(P8.u.I,7);gl.uniform2f(P8.u.R,A[0].w,A[0].h);quad();
  gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);use7(e);for(const[m,M0,k]of glows)G7(m,M0,k);
- flyDraw(A[0].h*.5);gl.depthFunc(gl.LESS);gl.disable(gl.BLEND);
+ drawA(A[0].h,e,1);drawP(A[0].h,1,e);flyDraw(A[0].h*.5);gl.depthFunc(gl.LESS);gl.disable(gl.BLEND);
  gl.useProgram(P9.p);gl.uniform1i(P9.u.I,7);for(let i=1;i<4;i++){bind(A[i-1].t);to(A[i]);gl.uniform2f(P9.u.R,A[i].w,A[i].h);quad()}
  gl.useProgram(P6.p);gl.uniform1f(P6.u.g,1);gl.uniform1i(P6.u.I,7);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);const up=(q,w,h)=>{bind(q.t);gl.uniform2f(P6.u.R,w,h);gl.uniform2f(P6.u.r1,q.w,q.h);quad()};
  for(let i=3;i>0;i--){to(A[i-1]);up(A[i],A[i-1].w,A[i-1].h)}
  gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,cv.width,cv.height);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_COLOR);gl.uniform1f(P6.u.g,.72);up(A[0],cv.width,cv.height);gl.depthMask(true);gl.enable(gl.DEPTH_TEST)}
 function flyDraw(z){gl.useProgram(P2.p);gl.enableVertexAttribArray(0);gl.disableVertexAttribArray(1);gl.disableVertexAttribArray(2);gl.bindBuffer(gl.ARRAY_BUFFER,flies);gl.vertexAttribPointer(0,3,gl.FLOAT,false,0,0);gl.uniformMatrix4fv(P2.u.V,false,VP);gl.uniform1f(P2.u.t,time);gl.uniform1f(P2.u.z,z);gl.drawArrays(gl.POINTS,0,220)}
+/* ---------- particelle sulla GPU ----------
+   ogni particella ha solo i dati di partenza: posizione e movimento li calcola la scheda grafica dal tempo trascorso.
+   PA = spruzzi e scie, creati dagli eventi del gioco; PB = pulviscolo, foglie che cadono e spore, sempre presenti */
+const PV=`uniform mat4 V;uniform vec3 E;uniform float t,z;`,
+PA=prog(PV+`attribute vec3 p,n;attribute vec4 c,ia,ib;varying vec4 C;varying float K;
+// ia = nascita, durata, grandezza, gravita; ib = attrito, quota del suolo, tipo, caso
+void main(){float a=t-ia.x,q=a/ia.y;if(a<0.||q>=1.){gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=0.;return;}
+float k=ib.x,f=(1.-exp(-k*a))/k;vec3 o=p+n*f;o.y-=ia.w*(a-f)/k;float g=step(o.y,ib.y);o.y=max(o.y,ib.y);
+if(ib.z>1.5&&ib.z<2.5)o+=vec3(sin(a*5.+ib.w*6.),cos(a*4.+ib.w*9.)*.6,cos(a*6.+ib.w*4.))*.05*a;
+gl_Position=V*vec4(o,1.);float s=ia.z*(ib.z>.5&&ib.z<1.5?1.-q*.7:ib.z>2.5?1.+q*3.:1.-.5*g);gl_PointSize=clamp(s*z/gl_Position.w,1.,64.);
+K=ib.z;C=vec4(c.rgb,c.a*(1.-q*q)*smoothstep(.25,.9,gl_Position.w)*(1.-g*.6)*exp(-gl_Position.w*.02));}`,
+`varying vec4 C;varying float K;uniform float em;void main(){vec2 u=gl_PointCoord*2.-1.;float d=length(u);if(d>1.)discard;
+if(K>.5&&K<2.5){float g=pow(1.-d,2.)+smoothstep(.45,.1,d)*.8;gl_FragColor=vec4(C.rgb*g*C.a,0.);return;}// luminose
+if(em>.5)discard;
+if(K>2.5){gl_FragColor=vec4(C.rgb,1.)*C.a*pow(1.-d,1.5)*.5;return;}// polvere e vapore
+float a=C.a*smoothstep(1.,.75,d),h=smoothstep(.45,.0,length(u-vec2(.3,-.35)));gl_FragColor=vec4(C.rgb*(.72+.28*(1.-u.y))+h*.55,1.)*a;}// gocce`),
+PB=prog(PV+`attribute vec3 p,n;uniform vec3 pm;uniform float md;varying vec4 C;varying vec3 w;varying float h;
+void main(){vec3 o;float s=.02;C=vec4(1.);h=0.;
+if(md<.5){vec3 B=vec3(30.,11.,30.);o=p*B+vec3(.3,.05,.19)*t*(.5+n.x)+.55*sin(vec3(t*.4+n.x*40.,t*.31+n.y*40.,t*.37+n.z*40.));o=mod(o-E+B*.5,B)+E-B*.5;s=.022+.03*n.y*n.y;
+// la zanzara sposta il pulviscolo passando
+vec3 v=o-pm;float l=length(v)+.01;o+=v/l*exp(-l*1.5)*.8;vec3 e=abs(o-E)/(B*.5);C.a=(1.-smoothstep(.7,1.,max(e.x,max(e.y,e.z))))*(.55+.45*sin(t*1.9+n.z*50.));}
+else if(md<1.5){vec3 B=vec3(54.,17.,54.);float f=t*(.75+.5*n.x);o=p*B+vec3(t*.5+sin(t*1.5+n.y*30.)*.9,0.,t*.3+cos(t*1.2+n.z*30.)*.9);o.xz=mod(o.xz-E.xz+27.,54.)+E.xz-27.;o.y=15.5-mod(p.y*17.+f,17.);s=.17+.1*n.z;h=t*(1.2+2.*n.x)+n.y*40.;
+C=vec4(mix(mix(vec3(.72,.38,.10),vec3(.62,.55,.14),n.z),vec3(.50,.20,.08),step(.7,n.x)),(1.-smoothstep(22.,27.,distance(o.xz,E.xz))));}
+else{float L=4.5+3.*n.x,a=fract(t/L+n.y),k=fract(n.z);o=p+vec3(sin(a*7.+k*40.)*.3+cos(k*99.)*.25,a*2.7,cos(a*6.+k*30.)*.3+sin(k*77.)*.25);s=.05+.05*k;C=vec4(n.z>1.?vec3(.5,1.,.18):vec3(.08,.95,.85),sin(3.1416*a)*exp(-distance(o,E)*.035));}
+w=o;gl_Position=V*vec4(o,1.);C.a*=smoothstep(.3,1.1,gl_Position.w);gl_PointSize=clamp(s*z/gl_Position.w,md<.5?1.2:0.,48.);}`,
+`uniform sampler2D Sa;uniform mat4 La;uniform vec3 E,S;uniform float md;varying vec4 C;varying vec3 w;varying float h;
+void main(){vec2 u=gl_PointCoord*2.-1.;float d=length(u);if(md>1.5){if(d>1.)discard;gl_FragColor=vec4(C.rgb*(pow(1.-d,2.)+smoothstep(.5,.1,d)*.7)*C.a,0.);return;}
+// pulviscolo e foglie prendono luce solo dove la mappa d'ombra dice che arriva il sole
+vec3 a=(La*vec4(w,1.)).xyz*.5+.5;float l=step(a.z-.0012,dot(texture2D(Sa,a.xy),vec4(1.,1./255.,1./65025.,1./16581375.)));
+if(md<.5){if(d>1.)discard;float f=pow(max(dot(normalize(w-E),S)*.5+.5,0.),3.);gl_FragColor=vec4(vec3(1.,.80,.46)*(1.-d*d)*C.a*(.05+l*(.28+1.1*f)),0.);return;}
+float c=cos(h*.7),q=sin(h*.7);u=vec2(u.x*c-u.y*q,u.x*q+u.y*c);u.y/=.25+.75*abs(cos(h));float g=abs(u.y)-.5*(1.-u.x*u.x);if(g>0.||abs(u.x)>.98||C.a<.3)discard;
+gl_FragColor=vec4(C.rgb*(.42+l*(.75+.5*max(dot(normalize(w-E),S),0.)))*(abs(u.y)<.05?.7:1.),1.);}`);
+// serbatoio ad anello: le particelle nuove prendono il posto delle piu vecchie
+const PN=3000,PS=18,pd=new Float32Array(PN*PS),pb=gl.createBuffer();let pi0=0,pdirty=0,pEnd=0;gl.bindBuffer(gl.ARRAY_BUFFER,pb);gl.bufferData(gl.ARRAY_BUFFER,pd,gl.DYNAMIC_DRAW);
+// tipi: 0 goccia, 1 scintilla, 2 polline luminoso, 3 polvere o vapore
+function emit(n,f){for(let i=0;i<n;i++){const o=f(i);pd.set([...o.p,...o.v,...o.c,o.a??1,time+(o.d||0),o.l,o.s,o.g??9,o.k??.8,o.y??-9,o.t||0,random()],pi0*PS);pEnd=max(pEnd,time+(o.d||0)+o.l);pi0=(pi0+1)%PN;pdirty=min(PN,pdirty+1)}}
+const rv=v=>{const a=random()*2*PI,y=random()*2-1,q=sqrt(1-y*y)*v;return[cos(a)*q,y*v,sin(a)*q]},near=(p,q)=>{const o=rv(q*random());return p.map((v,i)=>v+o[i])};
+function upP(){if(!pdirty)return;gl.bindBuffer(gl.ARRAY_BUFFER,pb);const a=(pi0-pdirty+PN)%PN;if(a+pdirty<=PN)gl.bufferSubData(gl.ARRAY_BUFFER,a*PS*4,pd.subarray(a*PS,(a+pdirty)*PS));else gl.bufferSubData(gl.ARRAY_BUFFER,0,pd);pdirty=0}
+function drawP(hh,em,e){if(time>=pEnd)return;gl.useProgram(PA.p);const u=PA.u;gl.uniformMatrix4fv(u.V,false,VP);gl.uniform1f(u.t,time);gl.uniform1f(u.z,hh/(2*Math.tan((W<Hh?1.32:1.08)/2))*2);gl.uniform1f(u.em,em);gl.bindBuffer(gl.ARRAY_BUFFER,pb);[[3,0],[3,3],[4,6],[4,10],[4,14]].forEach(([n,o],i)=>{gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,n,gl.FLOAT,false,PS*4,o*4)});gl.drawArrays(gl.POINTS,0,PN);for(let i=1;i<5;i++)gl.disableVertexAttribArray(i);zero()}
+const MOTES=2600,LEAVES=150;let SPORES=0;let ab=null;function initA(){ab=gl.createBuffer();const d=[];for(let i=0;i<MOTES+LEAVES;i++)for(let k=0;k<6;k++)d.push(random());const add=(x,y,z,g)=>{d.push(x,y,z,random(),random(),random()*.98+g);SPORES++};lum.forEach((p,i)=>{for(let k=0;k<34;k++){const a=random()*6.28,q=random()*1.2;add(p[0]+cos(a)*q,p[1]+.25,p[2]+sin(a)*q,i%3==2?1.01:0)}});for(const n of nests)for(let k=0;k<26;k++)add(n[0]+random()-.5,.6,n[2]+random()-.5,1.01);gl.bindBuffer(gl.ARRAY_BUFFER,ab);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(d),gl.STATIC_DRAW)}
+function drawA(hh,e,only){if(!ab)initA();gl.useProgram(PB.p);const u=PB.u;gl.uniformMatrix4fv(u.V,false,VP);gl.uniform3fv(u.E,e);gl.uniform3fv(u.S,SUN);gl.uniform3fv(u.pm,G.p);gl.uniform1f(u.t,time);gl.uniform1f(u.z,hh/(2*Math.tan((W<Hh?1.32:1.08)/2))*2);gl.uniform1i(u.Sa,5);gl.uniformMatrix4fv(u.La,false,SM[0].m);gl.bindBuffer(gl.ARRAY_BUFFER,ab);for(let i=0;i<2;i++){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,3,gl.FLOAT,false,24,i*12)}gl.disableVertexAttribArray(2);
+ if(!only){gl.uniform1f(u.md,1);gl.depthMask(true);gl.drawArrays(gl.POINTS,MOTES,LEAVES);gl.depthMask(false);gl.uniform1f(u.md,0);gl.drawArrays(gl.POINTS,0,q8>.8?MOTES:MOTES>>1)}gl.uniform1f(u.md,2);gl.drawArrays(gl.POINTS,MOTES+LEAVES,SPORES);gl.disableVertexAttribArray(1)}
 /* ---------- nuvole volumetriche (raymarching) ----------
    per ogni direzione del cielo si avanza a piccoli passi dentro lo strato di nuvole sommando densita e luce.
    Il risultato va in un'immagine tonda del cielo, ricalcolata a strisce: una per fotogramma */
@@ -488,7 +530,7 @@ M.egg=mk(b=>{for(let i=0;i<14;i++){const a=i*2.4,r=.09*sqrt(i);b.ball(cos(a)*r,.
 const flies=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,flies);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(Array.from({length:220},()=>{const x=R(-80,80),z=R(-80,80);return[x,max(H(x,z),0)+R(1,7),z]}).flat()),gl.STATIC_DRAW);
 /* ---------- stato ---------- */
 const UP=[['vel','Ali veloci','Voli il 12% più rapido.'],['sil','Volo silenzioso','Le prede si insospettiscono il 20% più piano.'],['pun','Pungiglione rapido','Bevi il 30% più in fretta.'],['cor','Corazza','Un cuore in più, e li recuperi tutti.'],['met','Metabolismo lento','L’energia cala il 20% più piano.'],['sca','Scatto pronto','Lo scatto si ricarica il 25% prima.']];
-let G,mode='menu',time=0,shake=0,msgT=0,parts=[],mute=false,cam=[0,6,0],tgt=[0,4,0];
+let G,mode='menu',time=0,shake=0,msgT=0,mute=false,cam=[0,6,0],tgt=[0,4,0];
 let best={};try{best=JSON.parse(localStorage.getItem('zanzara1'))||{}}catch(e){}
 const save=()=>{try{localStorage.setItem('zanzara1',JSON.stringify(best))}catch(e){}};
 const kinds={deer:{r:[1.05,1.1,2.2],y:3.65,sc:.24,leg:'dleg',hip:[.62,2.95,1.25],tail:[4,-2.05],bl:1},boar:{r:[1.15,1.15,2],y:2,sc:.32,leg:'bleg',hip:[.65,1.4,1.05],tail:[2.3,-1.95],bl:1.35},boss:{r:[4,3,4.4],y:3,sc:.42,bl:1.2}};
@@ -498,11 +540,15 @@ function fresh(s){sd=4242;frogs.length=0;
  G={p:[...START],ya:atan2(first[0]-START[0],first[2]-START[2]),pi:0,ro:0,v:[0,0,0],hp:3,mx:3,en:62,xp:0,lv:1,up:{},eggs:0,gen:1,drunk:0,t:0,dcd:0,dt:0,inv:2,on:null,off:null,per:null,lh:0,stuck:null,hint:0,bossOn:0,won:0,nest:null,ncd:0,...s};
  G.prey=[mkPrey('deer',first)];for(let i=0;i<6;i++)G.prey.push(mkPrey(i%2?'deer':'boar',spot(.5,3,24,76,(x,z)=>G.prey.every(q=>hypot(q.p[0]-x,q.p[2]-z)>16))));
  const near=pads.filter(p=>far(p[0],p[2],17)&&hypot(p[0],p[2])>16);for(const p of near){if(frogs.length<9&&frogs.every(f=>hypot(f.p[0]-p[0],f.p[2]-p[2])>14))frogs.push({p:[p[0],.08,p[2]],ya:R(6),st:0,t:R(2),s:1,tg:null})}
- G.fl=[];addFly('dfly',2);if(G.lv>=3)addFly('dfly',1);if(G.lv>=4)addFly('bat',1);webs.forEach(w=>w.off=0);parts=[]}
+ G.fl=[];addFly('dfly',2);if(G.lv>=3)addFly('dfly',1);if(G.lv>=4)addFly('bat',1);webs.forEach(w=>w.off=0)}
 function addFly(k,n){while(n--){const p=spot(-3,3,30,75,(x,z)=>hypot(x-G.p[0],z-G.p[2])>25);G.fl.push({k,p:[p[0],k=='bat'?11:4,p[2]],ya:R(6),st:0,t:R(1,4),c:[p[0],p[2]]})}}
 const U=k=>G.up[k]||0;
 function say(s,t=3){const m=$('msg');m.textContent=s;m.classList.add('on');msgT=t}
-const burst=(p,c,n=10,v=4)=>{for(let i=0;i<n&&parts.length<60;i++)parts.push({p:[...p],v:[(random()-.5)*v,random()*v*.8,(random()-.5)*v],c,l:.8})};
+const burst=(p,c,n=10,v=4)=>emit(n*5,()=>{const q=rv(v*(.25+.6*random()));q[1]=abs(q[1])*.9;return{p:near(p,.15),v:q,c,l:.6+random()*.9,s:.016+random()**2*.05,y:sea(p[0],p[2])+.04,g:10,k:1.2}}),
+ // acqua: corona di gocce piu un velo di vapore
+ splash=(p,n=40,v=3)=>{const y=sea(p[0],p[2]);emit(n*2,i=>{const a=random()*6.28,q=v*(.25+.5*random());return{p:[p[0]+cos(a)*.12,y+.03,p[2]+sin(a)*.12],v:[cos(a)*q*.55,q*1.25,sin(a)*q*.55],c:[.82,.80,.72],a:.6,l:.45+random()*.5,s:.008+random()**2*.026,y,g:10,k:.5}});emit(n>>3,()=>({p:[p[0],y+.1,p[2]],v:rv(.5),c:[.85,.75,.62],a:.5,l:.9,s:.22,g:-.3,k:1.5,t:3}))},
+ // polline e polvere sollevati da terra
+ puff=(p,c,n=26)=>emit(n,i=>{const q=rv(1.5);q[1]=abs(q[1])*.7+.2;return i%3?{p:near(p,.15),v:q,c:[1,.86,.42],l:1+random()*1.3,s:.03+random()*.04,g:-.25,k:2.2,t:2}:{p:near(p,.15),v:q,c,a:.55,l:.8+random()*.5,s:.13+random()*.14,g:-.1,k:2.6,t:3}});
 /* ---------- audio ---------- */
 let ac,osc,og;function audio(){if(ac){ac.resume();return}try{ac=new(window.AudioContext||webkitAudioContext)();osc=ac.createOscillator();osc.type='sawtooth';const f=ac.createBiquadFilter();f.type='lowpass';f.frequency.value=1100;og=ac.createGain();og.gain.value=0;osc.connect(f).connect(og).connect(ac.destination);osc.start()}catch(e){ac=null}}
 const beep=(f,g,d=.15,t='triangle',v=.13)=>{if(!ac||mute)return;const o=ac.createOscillator(),q=ac.createGain(),n=ac.currentTime;o.type=t;o.frequency.setValueAtTime(f,n);o.frequency.exponentialRampToValueAtTime(g,n+d);q.gain.setValueAtTime(v,n);q.gain.exponentialRampToValueAtTime(.001,n+d);o.connect(q).connect(ac.destination);o.start();o.stop(n+d)};
@@ -519,7 +565,7 @@ $('dash').addEventListener('pointerdown',e=>{e.preventDefault();dash()});
 addEventListener('contextmenu',e=>e.preventDefault());
 addEventListener('keydown',e=>{if(mode=='pause'&&e.code=='Escape'){$('eb').click();return}if(mode!='play')return;K[e.code]=1;if(/Arrow|Space/.test(e.code))e.preventDefault();if(e.repeat)return;if(e.code=='Space')setB(true);if(/Shift|KeyE/.test(e.code))dash();if(e.code=='KeyF')land();if(e.code=='Escape')pause()});
 addEventListener('keyup',e=>{K[e.code]=0;if(e.code=='Space')setB(false)});
-function dash(){if(mode!='play')return;if(G.stuck){G.free++;shake=.25;beep(200,320,.08);return}if(G.per)takeoff();if(G.on||G.dcd>0)return;G.dt=.32;G.inv=max(G.inv,.38);G.dcd=1.9*.75**U('sca');G.en-=1.5;beep(500,1100,.18,'sawtooth',.06)}
+function dash(){if(mode!='play')return;if(G.stuck){G.free++;shake=.25;beep(200,320,.08);return}if(G.per)takeoff();if(G.on||G.dcd>0)return;puff(G.p,[.9,.85,.8],12);G.dt=.32;G.inv=max(G.inv,.38);G.dcd=1.9*.75**U('sca');G.en-=1.5;beep(500,1100,.18,'sawtooth',.06)}
 /* ---------- atterraggio ---------- */
 // cerca l'appoggio migliore vicino alla zanzara: tronchi, piante, prede e, per ultimo, il terreno
 function findSpot(){const p=G.p,fw=[sin(G.ya),0,cos(G.ya)];let b=null,bs=5.2;const go=(d,at,o)=>{const v=sub(at,p),s=d-(d>.8?dot(v,fw)/d:0)*.9+(o.pen||0);if(s<bs&&d<5){bs=s;b={...o,at}}};
@@ -528,7 +574,7 @@ function findSpot(){const p=G.p,fw=[sin(G.ya),0,cos(G.ya)];let b=null,bs=5.2;con
  for(const q of G.prey)if(q.k!='boss'&&q.wary<=0){const f=surf(q,p),k=kinds[q.k].r,l=f.l.map(v=>v/f.n);l[1]=max(l[1],k[1]*.72);const n=hypot(l[0]/k[0],l[1]/k[1],l[2]/k[2]),off=l.map(v=>v/n);go(dist(toW(q,off),p),toW(q,off),{q,off,pen:-1})}
  const h=H(p[0],p[2]);if(h>.05)go(p[1]-h,[p[0],h,p[2]],{pen:1.6});return b}
 function land(){if(mode!='play'||G.on||G.stuck)return;if(G.per){takeoff();return}const s=findSpot();if(!s){say('Avvicinati a un albero, una pianta o una preda per posarti.',2.5);return}
- G.per={...s,k:0,from:[...G.p]};G.kn=null;G.dt=0;beep(520,260,.14);if(!G.lh){G.lh=1;say('Sei posata: consumi meno energia e chi ti insegue in volo ti perde di vista. Le rane invece ti vedono!',5)}else if(s.q)say('Sei sulla preda: tieni premuto Pungi per bere.',2.5)}
+ G.per={...s,k:0,from:[...G.p]};G.kn=null;G.dt=0;{const q=s.at,wa=s.s&&s.s.fl;if(wa)splash([q[0]+.9,0,q[2]+.5],14,1.4);puff(q,s.tree?[.55,.42,.34]:[.62,.60,.36])}beep(520,260,.14);if(!G.lh){G.lh=1;say('Sei posata: consumi meno energia e chi ti insegue in volo ti perde di vista. Le rane invece ti vedono!',5)}else if(s.q)say('Sei sulla preda: tieni premuto Pungi per bere.',2.5)}
 function takeoff(){const s=G.per;if(!s)return;G.per=null;if(s.tree){G.ya=s.th+1.15;G.kn=[sin(s.th)*8,1.5,cos(s.th)*8]}else G.kn=[0,8,0];if(s.q)s.q.wary=max(s.q.wary,.6);beep(260,560,.14)}
 const basis=(p,f,u)=>{const x=nrm(crs(u,f)),z=crs(x,u);return new Float32Array([...x,0,...u,0,...z,0,...p,1])};
 /* ---------- regole ---------- */
@@ -539,7 +585,7 @@ function show(t,p,b,f){$('et').textContent=t;$('ep').textContent=p;$('eb').textC
 function start(s){audio();fresh(s);mode='play';$('start').hidden=true;$('hud').hidden=false;$('boss').hidden=true;cam=[G.p[0],G.p[1]+2,G.p[2]];if(!s)say('Trascina il dito per guidare. Segui la goccia rossa: è la tua preda.',5)}
 function pause(){if(mode!='play')return;mode='pause';jup();setB(false);show('Pausa','Sulla minimappa: cerchi rossi le rane, triangoli arancioni chi vola, X le ragnatele, verde le prede, bianco i fiori per le uova.','Continua',()=>mode='play')}
 function gain(x){G.xp+=x;if(G.xp>=need()&&!G.on){G.xp-=need();G.lv++;levelUp()}}
-function levelUp(){mode='lvl';jup();setB(false);best.lv=max(best.lv||0,G.lv);save();beep(440,1320,.4);if(G.lv==3)addFly('dfly',1);if(G.lv==4)addFly('bat',1);
+function levelUp(){mode='lvl';jup();setB(false);best.lv=max(best.lv||0,G.lv);save();emit(130,i=>{const a=i*2.4,q=1.6+random()*2.4;return{p:near(G.p,.2),v:[cos(a)*q,(random()-.2)*3,sin(a)*q],c:i%3?[1,.72,.22]:[1,.25,.30],l:1+random()*1.3,s:.05+random()*.09,g:1,k:1.5,t:1}});beep(440,1320,.4);if(G.lv==3)addFly('dfly',1);if(G.lv==4)addFly('bat',1);
  $('lvt').textContent='Livello '+G.lv;const o=UP.slice().sort(()=>random()-.5).slice(0,3);$('cards').innerHTML=o.map(u=>`<button id="up-${u[0]}"><b>${u[1]}</b>${u[2]}</button>`).join('');
  o.forEach(u=>$('up-'+u[0]).onclick=()=>{G.up[u[0]]=U(u[0])+1;if(u[0]=='cor'){G.mx++;G.hp=G.mx}$('lvl').hidden=true;mode='play';G.inv=max(G.inv,1.5);if(G.lv==3)say('Una nuova libellula ti dà la caccia.');if(G.lv==4)say('Attenta: è arrivato il pipistrello.');if(G.lv>=5&&!G.bossOn&&!G.won)boss()});$('lvl').hidden=false}
 function boss(){G.bossOn=1;const p=mkPrey('boss',[0,-.3,0]);p.hp=100;p.f={p:p.p,ya:0,st:0,t:3,s:4,boss:p,tg:null};G.prey.push(p);frogs.push(p.f);say('La rana gigante è nello stagno al centro! Schiva la lingua, poi pungila sulla schiena mentre riposa.',7);beep(90,45,1,'sawtooth',.25)}
@@ -549,7 +595,7 @@ const toW=(q,l)=>{const k=kinds[q.k],c=cos(q.ya),s=sin(q.ya);return[q.p[0]+l[0]*
 const turn=(a,b,m)=>{let d=(b-a)%(2*PI);if(d>PI)d-=2*PI;if(d<-PI)d+=2*PI;return a+cl(d,-m,m)};
 function letGo(){const q=G.on;G.on=null;q.wary=q.k=='boss'?0:1.2;if(q.f){q.f.st=0;q.f.t=1.6}const d=nrm(sub(G.p,[q.p[0],q.p[1]+kinds[q.k].y,q.p[2]]));G.ya=atan2(d[0],d[2]);G.kn=[d[0]*7,6,d[2]*7];if(G.hint==2){G.hint=3;say('Brava! Più resti nella zona rossa, più esperienza fai, ma rischi.',4)}gain(0)}
 function step(dt){time+=dt;if(msgT>0&&(msgT-=dt)<=0)$('msg').classList.remove('on');shake=max(0,shake-dt*1.6);
- for(const q of parts){q.v[1]-=9*dt;for(let i=0;i<3;i++)q.p[i]+=q.v[i]*dt;q.l-=dt}parts=parts.filter(q=>q.l>0);if(mode!='play')return;
+ if(mode!='play')return;
  G.t+=dt;G.inv-=dt;G.dcd-=dt;G.dt-=dt;G.ncd-=dt;
  const jx=cl(J.x+(K.ArrowRight||K.KeyD?1:0)-(K.ArrowLeft||K.KeyA?1:0),-1,1),jy=cl(J.y+(K.ArrowUp||K.KeyW?1:0)-(K.ArrowDown||K.KeyS?1:0),-1,1),old=[...G.p];
  if(!G.on)G.en-=1.35*(G.per?.35:1)*.8**U('met')*dt;
@@ -561,7 +607,7 @@ function step(dt){time+=dt;if(msgT>0&&(msgT-=dt)<=0)$('msg').classList.remove('o
  G.can=!G.on&&nd<3.2&&nq.wary<=0&&(!G.per||G.per.q===nq);G.spot=G.on||G.per||G.stuck?null:findSpot();
  if(G.stuck){G.stT-=dt;if(G.free>=4){G.stuck.off=5;G.stuck=null;G.inv=1;say('Libera!',1.2)}else if(G.stT<0){const w=G.stuck;w.off=6;G.stuck=null;hurt('Mangiata dal ragno',null)}}
  else if(G.on){const q=G.on,k=kinds[q.k],hot=q.al>.68;G.on.go=null;G.p=toW(q,G.off);G.pi=mix(G.pi,.55,.15);G.ro=0;const c=nrm(sub(G.p,[q.p[0],q.p[1]+k.y,q.p[2]]));G.ya=turn(G.ya,atan2(-c[0],-c[2]),4*dt);
-  const r=13*1.3**U('pun')*dt*k.bl;G.en=min(100,G.en+r);G.drunk+=r;G.xp+=r*(hot?1.9:.9);q.al+=k.sc*.8**U('sil')*(.55+.9*ns(time*1.4,q.wt))*dt;
+  const r=13*1.3**U('pun')*dt*k.bl;G.en=min(100,G.en+r);if(random()<dt*26){const q=[G.p[0]+sin(G.ya)*.34,G.p[1]-.28,G.p[2]+cos(G.ya)*.34];emit(hot?3:1,()=>({p:near(q,.05),v:[(random()-.5)*1.2,.7+random()*1.1,(random()-.5)*1.2],c:[.80,.05,.10],l:.5+random()*.4,s:.022+random()*.03,g:8,k:1}))}G.drunk+=r;G.xp+=r*(hot?1.9:.9);q.al+=k.sc*.8**U('sil')*(.55+.9*ns(time*1.4,q.wt))*dt;
   if(q.hp!==undefined){q.hp-=r*.95;if(q.hp<=0){win(q);return}}
   if(!bite){letGo()}else if(q.al>=1){q.sw=1;q.al=.35;q.wary=4;const pp=[q.p[0],G.p[1]-2,q.p[2]];letGo();q.wary=4;G.inv=0;hurt(q.k=='boss'?'Scrollata via dalla rana':q.k=='deer'?'Schiacciata dal cervo':'Schiacciata dal cinghiale',pp)}
   if(mode=='play'&&!G.on&&G.xp>=need())gain(0)}
@@ -577,13 +623,16 @@ function step(dt){time+=dt;if(msgT>0&&(msgT-=dt)<=0)$('msg').classList.remove('o
   if(G.can&&G.hint==0){G.hint=1;say('Tieni premuto Pungi!',4)}
   const r=hypot(G.p[0],G.p[2]);if(r>LIM){G.p[0]*=LIM/r;G.p[2]*=LIM/r}
   for(const t of trees){const a=axis(t,G.p[1]),x=G.p[0]-a[0],z=G.p[2]-a[1],d=hypot(x,z)||.1,m=a[2]+.4;if(d<m){G.p[0]=a[0]+x/d*m;G.p[2]=a[1]+z/d*m}}
-  G.p[1]=cl(G.p[1],sea(G.p[0],G.p[2])+.4,12.3);
+  const sy=sea(G.p[0],G.p[2]);G.p[1]=cl(G.p[1],sy+.4,12.3);
+  // sfiorando l'acqua le zampe alzano spruzzi; nello scatto resta una scia luminosa
+  if(G.p[1]<sy+.62&&H(G.p[0],G.p[2])<-.12&&random()<dt*16)splash(G.p,fast>1?16:7,fast>1?2.6:1.5);
+  if(G.dt>0)emit(3,()=>({p:near([G.p[0]-sin(G.ya)*.3,G.p[1],G.p[2]-cos(G.ya)*.3],.16),v:[-sin(G.ya)*2+(random()-.5),(random()-.5)*.8,-cos(G.ya)*2+(random()-.5)],c:[1,.78,.42],a:.8,l:.45+random()*.4,s:.05+random()*.05,g:0,k:2,t:1}));
   for(const w of webs)if((w.off-=dt)<0&&G.inv<=0){const a=sub(old,w.p),b=sub(G.p,w.p),da=dot(a,w.n),db=dot(b,w.n);if(da*db<=0&&hypot(b[1],hypot(b[0],b[2]))<2.6){G.stuck=w;G.free=0;G.stT=3.2;G.kn=null;say('Ragnatela! Tocca Scatto più volte per liberarti!',3);beep(300,120,.3)}}}
  for(let i=0;i<3;i++)G.v[i]=(G.p[i]-old[i])/dt;
  /* rane: 0 attesa, 1 mira, 2 lingua, 3 riposo */
  for(const f of frogs){f.t-=dt;const b=f.boss,m=[f.p[0]+sin(f.ya)*1.2*f.s,f.p[1]+.85*f.s,f.p[2]+cos(f.ya)*1.2*f.s],d=dist(m,G.p),a=atan2(G.p[0]-f.p[0],G.p[2]-f.p[2]);f.m=m;
   if(f.st==0){if(d<(b?34:10.5)){f.ya=turn(f.ya,a,(b?2.2:2.6)*dt);if(f.t<0&&!G.on&&!G.stuck&&G.inv<=0&&abs(turn(f.ya,a,9)-f.ya)<.4){f.st=1;f.t=b?.85:.75;beep(140,190,.25,'square',.07)}}}
-  else if(f.st==1){f.ya=turn(f.ya,a,3*dt);if(f.t<0){f.st=2;f.t=.36;f.tg=G.p.map((v,i)=>v+G.v[i]*.13);f.hit=0;beep(900,200,.15)}}
+  else if(f.st==1){f.ya=turn(f.ya,a,3*dt);if(f.t<0){f.st=2;f.t=.36;splash([m[0],0,m[2]],b?90:22,b?6:2.6);f.tg=G.p.map((v,i)=>v+G.v[i]*.13);f.hit=0;beep(900,200,.15)}}
   else if(f.st==2){const e=1-f.t/.36;f.ex=e<.4?e/.4:1-(e-.4)/.6;if(e>.3&&!f.hit){f.hit=1;if(dist(f.tg,G.p)<(b?1.6:.95))hurt(b?'Ingoiata dalla rana gigante':'Presa da una rana',m)}if(f.t<0){f.st=3;f.t=b?6:2.4;f.ex=0}}
   else if(f.t<0&&G.on!==b||f.t<0&&!b){f.st=0;f.t=b?.6:.5}}
  /* cacciatori volanti */
@@ -653,7 +702,6 @@ function draw(dt){for(const f of frogs){f.o=f.o||[...f.p];const q=float(f.o);for
  if(g.eggs&&g.nest)D(M.egg,T(...float([g.nest[0]+1.4,.16,g.nest[2]]),0,0,0,1.5));
  const bl=g.en/100,blink=g.inv>0&&pf&&g.dt<=0&&sin(time*30)>.3;let wm=T(g.p[0],g.p[1]+(g.on?0:sin(time*5)*.04),g.p[2],g.ya,g.pi*.8,g.ro,Z),rest=g.on||g.per;if(g.per&&g.per.n){const s=g.per,h=[sin(g.ya),0,cos(g.ya)],e=s.k,w=s.mv?sin(time*22)*.05:0;if(s.tree){const u=nrm(s.n.map((v,i)=>mix(i==1?1:0,v,e))),f=nrm([mix(h[0],0,e)+w*s.n[2],e+.001,mix(h[2],0,e)-w*s.n[0]]);wm=basis(g.p,f,u);for(let i=0;i<12;i++)wm[i]*=Z}else wm=T(...g.p,g.ya,0,0,Z)}
  if(!blink){D(M.mos,wm);legs(wm,dt,true);const s=.85+bl*.75;D(M.belly,mul(wm,T(0,0,0,0,.18,0,s,s,1+bl*.12)),1,[mix(.9,1.75,bl),mix(.9,.34,bl),mix(.9,.36,bl)])}else legs(wm,dt,false);
- for(const q of parts)D(M.cube,T(...q.p,0,0,0,.09*q.l+.02),1,q.c,.4);
  cast=rec;rec=null;
  // emissione: funghi, cuore dei fiori bianchi, occhi dei nemici che stanno attaccando
  glows=[];const GD=(m,mat,c,k,em=1)=>{D(m,mat,1,c,em);glows.push([m,mat,c.map(v=>v*k)])},pu=.82+.18*sin(time*1.3);GD(M.glow,ID,[pu,pu,pu],1.5,.9);
@@ -666,7 +714,7 @@ function draw(dt){for(const f of frogs){f.o=f.o||[...f.p];const q=float(f.o);for
  for(const w of webs)if(vis(w.p)&&w.off<=0)D(M.web,T(...w.p,w.a),.62,[1,1,1],.5);
  if(!blink)for(const s of[1,-1])for(const k of rest?[.25]:[sin(time*47),sin(time*47+1.6)])D(M.wing,mul(wm,T(s*.07,.2,.04,s*(rest?1.18:.42),0,s*(rest?.12:.2+k*.62),s*1.05,1,1.3)),rest?.62:.36,[1,1,1],.35);
  for(const f of g.fl)if(f.k=='dfly')for(const s of[1,-1])for(const z of[.25,-.1])D(M.wing,mul(T(...f.p,f.ya),T(s*.1,.18,z,0,0,s*sin(time*40+z*9)*.35,s*1.5,1,1.3)),.5,[1,1,1],.3);
- gl.blendFunc(gl.ONE,gl.ONE);use7(e);G7(M.halo,ID,[pu,pu,pu]);flyDraw(cv.height*.42);gl.depthMask(true);if(vo){volAdd();glowPass(e)}}
+ gl.blendFunc(gl.ONE,gl.ONE);use7(e);G7(M.halo,ID,[pu,pu,pu]);upP();gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);drawA(cv.height,e);drawP(cv.height,0,e);gl.blendFunc(gl.ONE,gl.ONE);flyDraw(cv.height*.42);gl.depthMask(true);if(vo){volAdd();glowPass(e)}}
 /* ---------- minimappa: il davanti è sempre in alto ---------- */
 const mc=$('map').getContext('2d'),MS=108*min(devicePixelRatio||1,2),MR=46,base=document.createElement('canvas');$('map').width=$('map').height=MS;base.width=base.height=200;
 {const x=base.getContext('2d'),d=x.createImageData(200,200);for(let j=0;j<200;j++)for(let i=0;i<200;i++){const h=H(i-99.5,j-99.5),k=hypot(i-100,j-100)>LIM+3?[38,52,40]:h<0?[33,84,86]:h<.4?[112,104,66]:[92,116,58];d.data.set([...k,255],(j*200+i)*4)}x.putImageData(d,0,0);x.fillStyle='#33492f';for(const t of trees){x.beginPath();x.arc(t[0]+100,t[2]+100,1.7,0,7);x.fill()}}
