@@ -184,25 +184,50 @@ const P2=prog(`attribute vec3 p;uniform mat4 V;uniform float t,z;varying float b
    la scena viene disegnata dal punto di vista del sole salvando solo le distanze (divise nei 4 canali del colore).
    Mappa 1: terreno, alberi e canne, una volta sola. Mappa 2: animali e zanzara, piccola, a ogni fotogramma */
 const P4=prog(`attribute vec3 p;attribute vec4 c,ia,ib;uniform mat4 M,V;varying float m;varying vec3 o;void main(){float a=cos(ib.x),b=sin(ib.x);vec3 l=p*ia.w;l=vec3(l.x*a+l.z*b,l.y,l.z*a-l.x*b)+ia.xyz;o=l;m=c.a;gl_Position=V*M*vec4(l,1.);}`,
-`varying float m;varying vec3 o;void main(){
+`uniform float ho;varying float m;varying vec3 o;void main(){
 // le chiome hanno buchi fra le foglie: a terra arrivano macchie di sole
-if(abs(m-4.)<.5){vec3 q=o*1.15;float n=sin(q.x*1.7+sin(q.z*2.3))*sin(q.z*1.9+sin(q.y*2.7))+.5*sin(q.x*4.1+q.y*3.3)*sin(q.z*4.7-q.y*2.1);if(n>.12)discard;}
+if(ho>.5&&abs(m-4.)<.5){vec3 q=o*1.15;float n=sin(q.x*1.7+sin(q.z*2.3))*sin(q.z*1.9+sin(q.y*2.7))+.5*sin(q.x*4.1+q.y*3.3)*sin(q.z*4.7-q.y*2.1);if(n>.12)discard;}
 vec4 r=fract(gl_FragCoord.z*vec4(1.,255.,65025.,16581375.));r-=r.yzww*vec4(1./255.,1./255.,1./255.,0.);gl_FragColor=r;}`);
 // le ombre usano un sole un po' piu alto di quello disegnato, altrimenti coprirebbero tutta la palude
 const SHD=nrm([.55,.5,.8]),ortho=(w,h,n,f)=>new Float32Array([1/w,0,0,0,0,1/h,0,0,0,0,-2/(f-n),0,0,0,-(f+n)/(f-n),1]),lview=(c,d)=>look(c.map((v,i)=>v+SHD[i]*d),c),
  SN=[min(2048,gl.getParameter(gl.MAX_TEXTURE_SIZE)),1024],SM=SN.map((n,i)=>{const t=gl.createTexture(),f=gl.createFramebuffer(),d=gl.createRenderbuffer();gl.activeTexture(gl.TEXTURE5+i);gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,n,n,0,gl.RGBA,gl.UNSIGNED_BYTE,null);for(const k of[gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,k,gl.NEAREST);for(const k of[gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,k,gl.CLAMP_TO_EDGE);
   gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t,0);gl.bindRenderbuffer(gl.RENDERBUFFER,d);gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT16,n,n);gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,d);gl.bindFramebuffer(gl.FRAMEBUFFER,null);return{t,f,n,m:null}});
 let rec=null,cast=[];
-function shBegin(k,m){const q=SM[k];q.m=m;gl.bindFramebuffer(gl.FRAMEBUFFER,q.f);gl.viewport(0,0,q.n,q.n);gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.clearColor(1,1,1,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.clearColor(0,0,0,1);gl.useProgram(P4.p);gl.uniformMatrix4fv(P4.u.V,false,m);for(let i=0;i<3;i++)gl.enableVertexAttribArray(i);zero()}
+function shBegin(k,m){const q=SM[k];q.m=m;gl.bindFramebuffer(gl.FRAMEBUFFER,q.f);gl.viewport(0,0,q.n,q.n);gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.clearColor(1,1,1,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.clearColor(0,0,0,1);gl.useProgram(P4.p);gl.uniform1f(P4.u.ho,1);gl.uniformMatrix4fv(P4.u.V,false,m);for(let i=0;i<3;i++)gl.enableVertexAttribArray(i);zero()}
+function SI(m,L){if(!L.length)return;ub(m);if(!INS){for(const a of L){gl.vertexAttrib4f(3,a[0],a[1],a[2],a[3]);gl.vertexAttrib4f(4,a[4],1,1,1);gl.drawArrays(gl.TRIANGLES,0,m.n)}zero();return}
+ gl.bindBuffer(gl.ARRAY_BUFFER,dyn);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(L.flat()),gl.DYNAMIC_DRAW);for(const i of[3,4]){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,4,gl.FLOAT,false,32,(i-3)*16);INS.vertexAttribDivisorANGLE(i,1)}INS.drawArraysInstancedANGLE(gl.TRIANGLES,0,m.n,L.length);for(const i of[3,4]){INS.vertexAttribDivisorANGLE(i,0);gl.disableVertexAttribArray(i)}zero()}
 function bake(){shBegin(0,mul(ortho(112,68,35,285),lview([0,5,0],160)));gl.uniformMatrix4fv(P4.u.M,false,T());ub(world);gl.drawArrays(gl.TRIANGLES,0,world.n);
- for(const v of[...treeV,...reedV]){ub(v.m);if(!INS){for(const a of v.I){gl.vertexAttrib4f(3,a[0],a[1],a[2],a[3]);gl.vertexAttrib4f(4,a[4],1,1,1);gl.drawArrays(gl.TRIANGLES,0,v.m.n)}zero();continue}
-  gl.bindBuffer(gl.ARRAY_BUFFER,dyn);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(v.I.flat()),gl.DYNAMIC_DRAW);for(const i of[3,4]){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,4,gl.FLOAT,false,32,(i-3)*16);INS.vertexAttribDivisorANGLE(i,1)}INS.drawArraysInstancedANGLE(gl.TRIANGLES,0,v.m.n,v.I.length);for(const i of[3,4]){INS.vertexAttribDivisorANGLE(i,0);gl.disableVertexAttribArray(i)}zero()}
+ for(const v of[...treeV,...reedV])SI(v.m,v.I);
  gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_2D,SM[0].t)}
 function shadows(){if(!SM[0].m)bake();const h=atan2(tgt[0]-cam[0],tgt[2]-cam[2]),W2=21,st=2*W2/SN[1];let c=[G.p[0]+sin(h)*11,max(G.p[1]-2,0),G.p[2]+cos(h)*11];
  // il centro si sposta di pixel interi, cosi i bordi non tremano
  const v=lview([0,0,0],0.001),X=[v[0],v[4],v[8]],Y=[v[1],v[5],v[9]];for(const A of[X,Y]){const d=dot(c,A),e=d-Math.round(d/st)*st;c=c.map((q,i)=>q-A[i]*e)}
  shBegin(1,mul(ortho(W2,W2,5,115),lview(c,60)));let lm=null;for(const[m0,M0]of cast){if(hypot(M0[12]-c[0],M0[14]-c[2])>34)continue;const m=m0.lo&&hypot(M0[12]-cam[0],M0[14]-cam[2])>12?m0.lo:m0;if(lm!==m){ub(m);lm=m}gl.uniformMatrix4fv(P4.u.M,false,M0);gl.drawArrays(gl.TRIANGLES,0,m.n)}
  gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.activeTexture(gl.TEXTURE6);gl.bindTexture(gl.TEXTURE_2D,SM[1].t)}
+/* ---------- luce volumetrica ----------
+   1) profondita della scena a un quarto di risoluzione; 2) per ogni pixel si cammina dalla telecamera verso la scena e a ogni
+   passo si chiede alla mappa d'ombra se quel punto d'aria e al sole; 3) il risultato, sfumato, si somma all'immagine */
+const QV=`attribute vec3 p;void main(){gl_Position=vec4(p.xy,0.,1.);}`,P5=prog(QV,`uniform sampler2D Dp,Sa;uniform mat4 La;uniform vec3 S,E,X,Y,Z;uniform vec2 R;uniform float t;const vec4 U=vec4(1.,1./255.,1./65025.,1./16581375.);
+float by(vec2 a){a=floor(a);return fract(a.x*.5+a.y*a.y*.75);}
+void main(){float z=min(dot(texture2D(Dp,gl_FragCoord.xy/R),U),1.),vz=79.2/(330.12-(2.*z-1.)*329.88);vec2 q=gl_FragCoord.xy/R*2.-1.;vec3 r=Z+X*q.x+Y*q.y;float rl=length(r),D=min(vz*rl,72.);vec3 d=r/rl;
+if(d.y<0.)D=min(D,-E.y/d.y);float j=by(gl_FragCoord.xy),dt=D/30.,s=0.,g=0.;
+for(int i=0;i<30;i++){float k=(float(i)+j)*dt;vec3 p=E+d*k;vec3 a=(La*vec4(p,1.)).xyz*.5+.5;float l=step(a.z-.0012,dot(texture2D(Sa,a.xy),U));if(a.x<0.||a.x>1.||a.y<0.||a.y>1.)l=1.;
+float m=.72+.28*sin(p.x*.21+t*.17+sin(p.z*.17-t*.11)*1.7)*sin(p.z*.19+p.y*.35);float w=m*exp(-max(p.y,0.)*.07-k*.034);s+=l*w;g+=w;}
+float mu=dot(d,S)*.5+.5,ph=.07+.42*pow(mu,3.)+1.1*pow(mu,10.);
+// aria al sole piu chiara, aria in ombra piu scura: cosi i raggi si staccano uno dall'altro
+float q2=s/max(g,.001);s=s*q2*dt*.041*ph;gl_FragColor=vec4(vec3(1.,.68,.34)*s/(1.+s*1.5),1.-(1.-q2)*(1.-exp(-D*.028))*(.28+.42*pow(mu,3.)));}`),
+ P6=prog(QV,`uniform sampler2D I;uniform vec2 R,r1;void main(){vec2 u=gl_FragCoord.xy/R,e=1./r1;vec4 c=texture2D(I,u)*4.;c+=(texture2D(I,u+vec2(e.x,0.))+texture2D(I,u-vec2(e.x,0.))+texture2D(I,u+vec2(0.,e.y))+texture2D(I,u-vec2(0.,e.y)))*2.;c+=texture2D(I,u+e)+texture2D(I,u-e)+texture2D(I,u+vec2(e.x,-e.y))+texture2D(I,u+vec2(-e.x,e.y));gl_FragColor=c/16.;}`);
+let VT=null;const volOn=()=>q8>.74;
+function volSize(){const w=max(2,cv.width>>2),h=max(2,cv.height>>2);if(VT&&VT.w===w&&VT.h===h)return;if(VT)for(const q of VT.a){gl.deleteTexture(q.t);gl.deleteFramebuffer(q.f);if(q.d)gl.deleteRenderbuffer(q.d)}
+ gl.activeTexture(gl.TEXTURE7);VT={w,h,a:[gl.NEAREST,gl.LINEAR].map((fl,i)=>{const t=gl.createTexture(),f=gl.createFramebuffer();let d=null;gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null);for(const k of[gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,k,fl);for(const k of[gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,k,gl.CLAMP_TO_EDGE);
+  gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t,0);if(!i){d=gl.createRenderbuffer();gl.bindRenderbuffer(gl.RENDERBUFFER,d);gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT16,w,h);gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,d)}return{t,f,d}})};gl.bindFramebuffer(gl.FRAMEBUFFER,null)}
+const quad=()=>{gl.disable(gl.DEPTH_TEST);gl.enableVertexAttribArray(0);gl.disableVertexAttribArray(1);gl.disableVertexAttribArray(2);gl.bindBuffer(gl.ARRAY_BUFFER,cq);gl.vertexAttribPointer(0,3,gl.FLOAT,false,0,0);gl.drawArrays(gl.TRIANGLES,0,3)};
+function volume(e,fy,as){volSize();const{w,h,a}=VT,bz=nrm(sub(tgt,e)),bx=nrm(crs(bz,[0,1,0])),y=crs(bx,bz),f=Math.tan(fy/2);
+ gl.bindFramebuffer(gl.FRAMEBUFFER,a[0].f);gl.viewport(0,0,w,h);gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.clearColor(1,1,1,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.clearColor(0,0,0,1);gl.useProgram(P4.p);gl.uniform1f(P4.u.ho,0);gl.uniformMatrix4fv(P4.u.V,false,VP);for(let i=0;i<3;i++)gl.enableVertexAttribArray(i);zero();
+ gl.uniformMatrix4fv(P4.u.M,false,ID);ub(world);gl.drawArrays(gl.TRIANGLES,0,world.n);const c=max(hypot(bz[0],bz[2]),.2);for(const v of[...treeV,...reedV])SI(v.m.lo||v.m,v.I.filter(q=>{const x=q[0]-e[0],z=q[2]-e[2];return hypot(x,z)<80&&(x*bz[0]+z*bz[2])/c>-v.rad}));
+ for(const[m,M0]of cast){const l=m.lo||m;ub(l);gl.uniformMatrix4fv(P4.u.M,false,M0);gl.drawArrays(gl.TRIANGLES,0,l.n)}
+ gl.activeTexture(gl.TEXTURE7);gl.bindTexture(gl.TEXTURE_2D,a[0].t);gl.bindFramebuffer(gl.FRAMEBUFFER,a[1].f);const u=P5.u;gl.useProgram(P5.p);gl.uniform1i(u.Dp,7);gl.uniform1i(u.Sa,5);gl.uniformMatrix4fv(u.La,false,SM[0].m);gl.uniform3fv(u.S,SUN);gl.uniform3fv(u.E,e);gl.uniform3fv(u.X,bx.map(v=>v*f*as));gl.uniform3fv(u.Y,y.map(v=>v*f));gl.uniform3fv(u.Z,bz);gl.uniform2f(u.R,w,h);gl.uniform1f(u.t,time);quad();gl.bindFramebuffer(gl.FRAMEBUFFER,null)}
+function volAdd(){gl.activeTexture(gl.TEXTURE7);gl.bindTexture(gl.TEXTURE_2D,VT.a[1].t);gl.useProgram(P6.p);gl.uniform1i(P6.u.I,7);gl.uniform2f(P6.u.R,cv.width,cv.height);gl.uniform2f(P6.u.r1,VT.w,VT.h);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.SRC_ALPHA);gl.depthMask(false);quad();gl.depthMask(true);gl.enable(gl.DEPTH_TEST)}
 /* ---------- nuvole volumetriche (raymarching) ----------
    per ogni direzione del cielo si avanza a piccoli passi dentro lo strato di nuvole sommando densita e luce.
    Il risultato va in un'immagine tonda del cielo, ricalcolata a strisce: una per fotogramma */
@@ -582,7 +607,7 @@ function draw(dt){for(const f of frogs){f.o=f.o||[...f.p];const q=float(f.o);for
  const f=pf?1-Math.exp(-dt*9):1,f2=pf?1-Math.exp(-dt*14):1;cam=cam.map((v,i)=>mix(v,ce[i],f));tgt=tgt.map((v,i)=>mix(v,ct[i],f2));if(pf&&dist(cam,ce)>12){cam=[...ce];tgt=[...ct]}
  if(pf)for(const t of trees){const x=cam[0]-t[0],z=cam[2]-t[2],d=hypot(x,z)||.1,m=t[3]+.4;if(d<m){cam[0]=t[0]+x/d*m;cam[2]=t[2]+z/d*m}}
  cam[1]=max(cam[1],sea(cam[0],cam[2])+.45);const e=[...cam];if(shake>0&&!RM)for(let i=0;i<3;i++)e[i]+=(random()-.5)*shake*.5;
- VP=mul(persp(W<Hh?1.32:1.08,W/Hh,.12,330),look(e,tgt));shadows();clouds();gl.viewport(0,0,cv.width,cv.height);gl.clear(gl.DEPTH_BUFFER_BIT|gl.COLOR_BUFFER_BIT);
+ VP=mul(persp(W<Hh?1.32:1.08,W/Hh,.12,330),look(e,tgt));shadows();clouds();const vo=volOn();if(vo)volume(e,W<Hh?1.32:1.08,W/Hh);gl.viewport(0,0,cv.width,cv.height);gl.clear(gl.DEPTH_BUFFER_BIT|gl.COLOR_BUFFER_BIT);
  for(let i=0;i<3;i++)gl.enableVertexAttribArray(i);cur=null;zero();gl.useProgram(P1.p);const u=P1.u;gl.uniformMatrix4fv(u.V,false,VP);gl.uniform3fv(u.S,SUN);gl.uniform3fv(u.E,e);gl.uniform1f(u.t,time);gl.uniform3fv(u.pm,g.p);gl.uniform1f(u.cp,cph/CS);gl.uniformMatrix4fv(u.La,false,SM[0].m);gl.uniformMatrix4fv(u.Lb,false,SM[1].m);
  gl.disable(gl.BLEND);gl.depthMask(false);gl.uniform1f(u.md,2);gl.uniform1f(u.sw,0);D(M.sky,T(e[0],e[1],e[2]));gl.depthMask(true);gl.enable(gl.DEPTH_TEST);gl.uniform1f(u.md,0);gl.uniform1f(u.sw,1);D(world,T());
  const vd=nrm([tgt[0]-e[0],0,tgt[2]-e[2]]),vis=p=>{const x=p[0]-e[0],z=p[2]-e[2];return hypot(x,z)<100&&x*vd[0]+z*vd[2]>-9};
@@ -605,7 +630,7 @@ function draw(dt){for(const f of frogs){f.o=f.o||[...f.p];const q=float(f.o);for
  for(const w of webs)if(vis(w.p)&&w.off<=0)D(M.web,T(...w.p,w.a),.62,[1,1,1],.5);
  if(!blink)for(const s of[1,-1])for(const k of rest?[.25]:[sin(time*47),sin(time*47+1.6)])D(M.wing,mul(wm,T(s*.07,.2,.04,s*(rest?1.18:.42),0,s*(rest?.12:.2+k*.62),s*1.05,1,1.3)),rest?.62:.36,[1,1,1],.35);
  for(const f of g.fl)if(f.k=='dfly')for(const s of[1,-1])for(const z of[.25,-.1])D(M.wing,mul(T(...f.p,f.ya),T(s*.1,.18,z,0,0,s*sin(time*40+z*9)*.35,s*1.5,1,1.3)),.5,[1,1,1],.3);
- gl.useProgram(P2.p);gl.blendFunc(gl.ONE,gl.ONE);gl.disableVertexAttribArray(1);gl.disableVertexAttribArray(2);gl.bindBuffer(gl.ARRAY_BUFFER,flies);gl.vertexAttribPointer(0,3,gl.FLOAT,false,0,0);gl.uniformMatrix4fv(P2.u.V,false,VP);gl.uniform1f(P2.u.t,time);gl.uniform1f(P2.u.z,cv.height*.32);gl.drawArrays(gl.POINTS,0,220);gl.depthMask(true)}
+ gl.useProgram(P2.p);gl.blendFunc(gl.ONE,gl.ONE);gl.disableVertexAttribArray(1);gl.disableVertexAttribArray(2);gl.bindBuffer(gl.ARRAY_BUFFER,flies);gl.vertexAttribPointer(0,3,gl.FLOAT,false,0,0);gl.uniformMatrix4fv(P2.u.V,false,VP);gl.uniform1f(P2.u.t,time);gl.uniform1f(P2.u.z,cv.height*.32);gl.drawArrays(gl.POINTS,0,220);gl.depthMask(true);if(vo)volAdd()}
 /* ---------- minimappa: il davanti è sempre in alto ---------- */
 const mc=$('map').getContext('2d'),MS=108*min(devicePixelRatio||1,2),MR=46,base=document.createElement('canvas');$('map').width=$('map').height=MS;base.width=base.height=200;
 {const x=base.getContext('2d'),d=x.createImageData(200,200);for(let j=0;j<200;j++)for(let i=0;i<200;i++){const h=H(i-99.5,j-99.5),k=hypot(i-100,j-100)>LIM+3?[38,52,40]:h<0?[33,84,86]:h<.4?[112,104,66]:[92,116,58];d.data.set([...k,255],(j*200+i)*4)}x.putImageData(d,0,0);x.fillStyle='#33492f';for(const t of trees){x.beginPath();x.arc(t[0]+100,t[2]+100,1.7,0,7);x.fill()}}
